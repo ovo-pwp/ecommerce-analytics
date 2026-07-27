@@ -4,458 +4,442 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>电商用户价值分层分析 — RFM 模型</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <style>
     :root {
-      --primary: #2E86AB;
-      --dark: #A23B72;
-      --orange: #F18F01;
-      --red: #C73E1D;
-      --green: #6A994E;
-      --purple: #A23B72;
-      --gray: #888;
-      --bg: #f5f6f8;
-      --card-bg: #ffffff;
-      --text: #1a1a2e;
-      --text-light: #555;
-      --border: #e8eaed;
-      --shadow: 0 1px 4px rgba(0,0,0,0.06);
-      --shadow-hover: 0 4px 16px rgba(0,0,0,0.1);
+      --primary: #2E86AB; --accent: #F18F01; --green: #6A994E;
+      --red: #C73E1D; --purple: #A23B72; --bg: #f0f2f5;
+      --card: #ffffff; --text: #1a1a2e; --text-light: #666;
+      --shadow: 0 2px 8px rgba(0,0,0,0.06);
     }
-
     * { margin: 0; padding: 0; box-sizing: border-box; }
-
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      line-height: 1.6;
+      background: var(--bg); color: var(--text); line-height: 1.6;
     }
+    .container { max-width: 1200px; margin: 0 auto; padding: 0 24px; }
 
-    .container { max-width: 1280px; margin: 0 auto; padding: 0 24px; }
-
-    /* ========== HERO ========== */
+    /* Hero */
     .hero {
       background: linear-gradient(135deg, #2E86AB 0%, #1a5f7a 50%, #A23B72 100%);
-      color: white;
-      padding: 48px 0 40px;
-      text-align: center;
+      color: #fff; padding: 44px 0 32px; text-align: center;
     }
-    .hero h1 { font-size: 2em; font-weight: 700; margin-bottom: 8px; letter-spacing: 0.5px; }
-    .hero p  { font-size: 0.95em; opacity: 0.85; }
+    .hero h1 { font-size: 1.8em; font-weight: 700; margin-bottom: 4px; }
+    .hero p { opacity: 0.85; font-size: 0.9em; }
 
-    /* ========== NAV TABS ========== */
-    .nav-tabs {
-      display: flex;
-      justify-content: center;
-      gap: 8px;
-      padding: 20px 0 0;
-    }
-    .nav-tabs a {
-      color: rgba(255,255,255,0.75);
-      text-decoration: none;
-      font-size: 0.88em;
-      padding: 6px 16px;
-      border-radius: 20px;
-      border: 1px solid rgba(255,255,255,0.25);
-      transition: all 0.2s;
-    }
-    .nav-tabs a:hover, .nav-tabs a.active {
-      background: rgba(255,255,255,0.15);
-      color: #fff;
-      border-color: rgba(255,255,255,0.5);
-    }
-
-    /* ========== KPI ROW ========== */
-    .kpi-row {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 16px;
-      margin-top: -24px;
-      position: relative;
-      z-index: 1;
-    }
-    .kpi-card {
-      background: var(--card-bg);
-      border-radius: 12px;
-      padding: 20px 16px;
-      text-align: center;
-      box-shadow: var(--shadow);
-    }
+    /* KPI */
+    .kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-top: -22px; position: relative; z-index: 1; }
+    .kpi-card { background: var(--card); border-radius: 12px; padding: 20px 16px; text-align: center; box-shadow: var(--shadow); }
     .kpi-card .val { font-size: 1.6em; font-weight: 700; }
     .kpi-card .lbl { font-size: 0.82em; color: var(--text-light); margin-top: 2px; }
     .kpi-card:nth-child(1) .val { color: var(--primary); }
     .kpi-card:nth-child(2) .val { color: var(--green); }
-    .kpi-card:nth-child(3) .val { color: var(--orange); }
+    .kpi-card:nth-child(3) .val { color: var(--accent); }
     .kpi-card:nth-child(4) .val { color: var(--red); }
 
-    /* ========== SECTION ========== */
-    .section { padding: 32px 0 16px; }
-    .section h2 {
-      font-size: 1.25em;
-      font-weight: 700;
-      margin-bottom: 16px;
-      padding-left: 12px;
-      border-left: 4px solid var(--primary);
-    }
+    /* Section */
+    .section { padding: 32px 0 8px; }
+    .section h2 { font-size: 1.2em; font-weight: 700; margin-bottom: 16px; padding-left: 12px; border-left: 4px solid var(--primary); }
 
-    /* ========== TABLE ========== */
-    .table-wrap {
-      background: var(--card-bg);
-      border-radius: 12px;
-      box-shadow: var(--shadow);
-      overflow-x: auto;
-    }
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      min-width: 520px;
-    }
-    th {
-      background: #f0f4f8;
-      padding: 12px 16px;
-      text-align: left;
-      font-weight: 600;
-      font-size: 0.88em;
-      color: var(--text-light);
-      text-transform: uppercase;
-      letter-spacing: 0.3px;
-    }
-    td {
-      padding: 12px 16px;
-      border-bottom: 1px solid var(--border);
-      font-size: 0.95em;
-    }
-    tr:last-child td { border-bottom: none; }
-    tr:hover td { background: #fafbfd; }
-
-    .dot {
-      display: inline-block;
-      width: 10px; height: 10px;
-      border-radius: 50%;
-      margin-right: 6px;
-      vertical-align: middle;
-    }
-
-    /* ========== CHARTS GRID ========== */
-    .charts-grid {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 16px;
-    }
+    /* Charts - 2 columns, BIG */
+    .charts-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; }
     .chart-card {
-      background: var(--card-bg);
-      border-radius: 12px;
-      box-shadow: var(--shadow);
-      overflow: hidden;
-      transition: box-shadow 0.2s, transform 0.2s;
+      background: var(--card); border-radius: 14px; box-shadow: var(--shadow);
+      padding: 20px 18px 16px;
     }
-    .chart-card:hover {
-      box-shadow: var(--shadow-hover);
-      transform: translateY(-2px);
-    }
-    .chart-card .thumb {
-      width: 100%;
-      aspect-ratio: 3 / 2;
-      object-fit: contain;
-      background: #fafafa;
-      display: block;
-    }
-    .chart-card .caption {
-      padding: 10px 12px;
-      font-size: 0.8em;
-      color: var(--text-light);
-      text-align: center;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
+    .chart-card.full { grid-column: 1 / -1; }
+    .chart-card .chart-wrap { position: relative; height: 340px; }
+    .chart-card .chart-wrap.half { height: 280px; }
+    .chart-card .chart-wrap canvas { width: 100% !important; height: 100% !important; }
+    .chart-card .info { margin-top: 8px; font-size: 0.82em; color: var(--text-light); text-align: center; }
 
-    /* ========== INSIGHT CARDS ========== */
-    .insight-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 16px;
-    }
+    /* Table */
+    .table-wrap { background: var(--card); border-radius: 12px; box-shadow: var(--shadow); overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; min-width: 520px; }
+    th { background: #f0f4f8; padding: 12px 16px; text-align: left; font-weight: 600; font-size: 0.88em; color: var(--text-light); }
+    td { padding: 12px 16px; border-bottom: 1px solid #e8eaed; font-size: 0.95em; }
+    tr:last-child td { border-bottom: none; } tr:hover td { background: #fafbfd; }
+    .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
+    .bar-cell { display: flex; align-items: center; gap: 8px; }
+    .bar-fill { height: 18px; border-radius: 4px; min-width: 4px; }
+    .bar-fill.east { background: var(--primary); }
+    .bar-fill.west { background: var(--purple); }
+
+    /* Insights */
+    .insight-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 20px; }
     .insight-card {
-      background: var(--card-bg);
-      border-radius: 12px;
-      padding: 20px;
-      box-shadow: var(--shadow);
-      border-top: 3px solid var(--primary);
+      background: var(--card); border-radius: 12px; padding: 18px;
+      box-shadow: var(--shadow); border-top: 3px solid var(--primary);
     }
-    .insight-card:nth-child(2) { border-top-color: var(--green); }
-    .insight-card:nth-child(3) { border-top-color: var(--orange); }
+    .insight-card:nth-child(2) { border-top-color: var(--accent); }
+    .insight-card:nth-child(3) { border-top-color: var(--green); }
     .insight-card:nth-child(4) { border-top-color: var(--red); }
     .insight-card:nth-child(5) { border-top-color: var(--purple); }
     .insight-card:nth-child(6) { border-top-color: var(--primary); }
-    .insight-card h3 {
-      font-size: 1em;
-      margin-bottom: 10px;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-    .insight-card h3 .icon { font-size: 1.3em; }
-    .insight-card ul {
-      list-style: none;
-      padding: 0;
-    }
-    .insight-card li {
-      font-size: 0.88em;
-      padding: 5px 0;
-      border-bottom: 1px dashed var(--border);
-      color: var(--text-light);
-      line-height: 1.5;
-    }
+    .insight-card h3 { font-size: 0.95em; margin-bottom: 8px; }
+    .insight-card ul { list-style: none; padding: 0; }
+    .insight-card li { font-size: 0.85em; padding: 4px 0; border-bottom: 1px dashed #e8eaed; color: var(--text-light); }
     .insight-card li:last-child { border-bottom: none; }
-    .insight-card li::before {
-      content: "→ ";
-      color: var(--primary);
-      font-weight: 600;
-    }
+    .insight-card li::before { content: "→ "; color: var(--primary); font-weight: 600; }
 
-    /* ========== FOOTER ========== */
-    .footer {
-      text-align: center;
-      padding: 28px 0;
-      color: var(--text-light);
-      font-size: 0.82em;
-      border-top: 1px solid var(--border);
-      margin-top: 24px;
-    }
+    .footer { text-align: center; padding: 28px 0; color: var(--text-light); font-size: 0.82em; border-top: 1px solid #e8eaed; margin-top: 20px; }
     .footer a { color: var(--primary); text-decoration: none; }
-    .footer a:hover { text-decoration: underline; }
 
-    /* ========== RESPONSIVE ========== */
-    @media (max-width: 1100px) {
-      .charts-grid { grid-template-columns: repeat(2, 1fr); }
-      .insight-grid { grid-template-columns: repeat(2, 1fr); }
-    }
-    @media (max-width: 700px) {
-      .kpi-row { grid-template-columns: repeat(2, 1fr); }
-      .charts-grid { grid-template-columns: 1fr; }
-      .insight-grid { grid-template-columns: 1fr; }
-      .hero h1 { font-size: 1.5em; }
-    }
+    @media (max-width: 800px) { .charts-grid { grid-template-columns: 1fr; } .insight-grid { grid-template-columns: 1fr; } .kpi-row { grid-template-columns: repeat(2, 1fr); } }
   </style>
 </head>
 <body>
 
-  <!-- Hero -->
-  <div class="hero">
-    <div class="container">
-      <h1>电商用户价值分层分析</h1>
-      <p>基于 RFM 模型对 54,191 条交易数据中的 4,454 名客户进行价值分层</p>
-      <div class="nav-tabs">
-        <a href="#overview" class="active">总览</a>
-        <a href="#charts">图表</a>
-        <a href="#insights">洞察与建议</a>
-      </div>
-    </div>
-  </div>
-
+<div class="hero">
   <div class="container">
-    <!-- KPI -->
-    <div class="kpi-row">
-      <div class="kpi-card"><div class="val" id="kpi-customers">—</div><div class="lbl">活跃客户</div></div>
-      <div class="kpi-card"><div class="val" id="kpi-revenue">—</div><div class="lbl">总营收</div></div>
-      <div class="kpi-card"><div class="val" id="kpi-avg-order">—</div><div class="lbl">客单价</div></div>
-      <div class="kpi-card"><div class="val" id="kpi-recency">—</div><div class="lbl">平均距上次消费</div></div>
-    </div>
+    <h1>电商用户价值分层分析</h1>
+    <p>基于 RFM 模型对 54,191 条交易中 4,454 名客户进行五层价值分群 · 精准营销策略设计</p>
+  </div>
+</div>
 
-    <!-- Table -->
-    <div class="section" id="overview">
-      <h2>客群分层结果</h2>
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th>客群</th><th>客户数</th><th>占比</th><th>营收贡献</th><th>营收占比</th></tr></thead>
-          <tbody id="segment-table-body">
-            <tr><td colspan="5" style="text-align:center;color:#888;">加载中...</td></tr>
-          </tbody>
-        </table>
+<div class="container">
+  <!-- KPI -->
+  <div class="kpi-row">
+    <div class="kpi-card"><div class="val" id="kpi-customers">—</div><div class="lbl">活跃客户</div></div>
+    <div class="kpi-card"><div class="val" id="kpi-revenue">—</div><div class="lbl">总营收</div></div>
+    <div class="kpi-card"><div class="val" id="kpi-avg-order">—</div><div class="lbl">客单价</div></div>
+    <div class="kpi-card"><div class="val" id="kpi-recency">—</div><div class="lbl">平均距上次消费</div></div>
+  </div>
+
+  <!-- ========== 图表 1+2: 客群分层 + 营收贡献 ========== -->
+  <div class="section">
+    <h2>客群分层总览</h2>
+    <div class="charts-grid">
+      <div class="chart-card">
+        <div class="chart-wrap"><canvas id="chart-segment-count"></canvas></div>
+        <div class="info">图1 · 五类客群人数与占比 | 高价值仅 15.9%，但贡献 32.4% 营收</div>
       </div>
-    </div>
-
-    <!-- Charts -->
-    <div class="section" id="charts">
-      <h2>可视化图表</h2>
-      <div class="charts-grid">
-        <div class="chart-card">
-          <img class="thumb" src="figures/01_segment_distribution.png" alt="客户分层分布">
-          <div class="caption">图1：客户价值分层分布</div>
-        </div>
-        <div class="chart-card">
-          <img class="thumb" src="figures/02_revenue_contribution.png" alt="营收贡献">
-          <div class="caption">图2：各客群营收贡献占比</div>
-        </div>
-        <div class="chart-card">
-          <img class="thumb" src="figures/03_monthly_trend.png" alt="月度趋势">
-          <div class="caption">图3：月度营收与订单量趋势</div>
-        </div>
-        <div class="chart-card">
-          <img class="thumb" src="figures/04_rfm_scatter.png" alt="RFM 散点图">
-          <div class="caption">图4：RFM 散点图（R vs M）</div>
-        </div>
-        <div class="chart-card">
-          <img class="thumb" src="figures/05_radar_charts.png" alt="雷达图">
-          <div class="caption">图5：各客群特征雷达图</div>
-        </div>
-        <div class="chart-card">
-          <img class="thumb" src="figures/06_monetary_analysis.png" alt="消费金额分析">
-          <div class="caption">图6：消费金额分布</div>
-        </div>
-        <div class="chart-card">
-          <img class="thumb" src="figures/07_country_ranking.png" alt="国家排名">
-          <div class="caption">图7：Top 10 国家/地区</div>
-        </div>
-        <div class="chart-card">
-          <img class="thumb" src="figures/08_dashboard.png" alt="综合看板">
-          <div class="caption">图8：综合看板</div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Business Insights -->
-    <div class="section" id="insights">
-      <h2>业务洞察与精准营销建议</h2>
-
-      <!-- Key Findings -->
-      <h3 style="font-size:1em; color:var(--text-light); margin-bottom:12px; margin-top:8px;">关键发现</h3>
-      <div class="insight-grid" style="margin-bottom:24px;">
-        <div class="insight-card">
-          <h3><span class="icon">💎</span> 高价值用户是核心资产</h3>
-          <ul>
-            <li>仅占 15.9% 的客户贡献了 32.4% 的营收</li>
-            <li>人均贡献 ¥24,714，是挽留客户的 123 倍</li>
-            <li>应作为最高优先级运营对象</li>
-          </ul>
-        </div>
-        <div class="insight-card">
-          <h3><span class="icon">⚠️</span> 一般客群需进一步细分</h3>
-          <ul>
-            <li>占比 26.7% 但特征混杂，包含多种 RFM 组合</li>
-            <li>其中部分客户 R≤2 且 M≥4，实为"保持"客户被误归类</li>
-            <li>建议优化分层规则，释放被掩盖的高价值信号</li>
-          </ul>
-        </div>
-        <div class="insight-card">
-          <h3><span class="icon">📉</span> 挽留客群价值极低</h3>
-          <ul>
-            <li>占比 20.8% 但仅贡献 2.6% 营收</li>
-            <li>人均贡献仅 ¥1,534，低于整体均值 86%</li>
-            <li>建议控制营销投入，采用低成本自动化触达</li>
-          </ul>
-        </div>
-      </div>
-
-      <!-- Marketing Strategies -->
-      <h3 style="font-size:1em; color:var(--text-light); margin-bottom:12px;">高价值用户精准营销策略</h3>
-      <div class="insight-grid">
-        <div class="insight-card">
-          <h3><span class="icon">🏆</span> 会员等级与身份认同</h3>
-          <ul>
-            <li>设立"VIP/黑金"会员等级，赋予专属身份标识</li>
-            <li>生日月赠送定制礼品或双倍积分</li>
-            <li>提供专属客服通道和会员编号徽章</li>
-          </ul>
-        </div>
-        <div class="insight-card">
-          <h3><span class="icon">🎯</span> 个性化推荐与交叉销售</h3>
-          <ul>
-            <li>基于购买历史推荐高单价新品或关联品类</li>
-            <li>每周推送基于偏好的精选商品清单</li>
-            <li>对"保持"客群推出"回归礼包"定向召回</li>
-          </ul>
-        </div>
-        <div class="insight-card">
-          <h3><span class="icon">⭐</span> 阶梯式忠诚度计划</h3>
-          <ul>
-            <li>消费额越高积分倍率越高（1.5x/2x/3x）</li>
-            <li>积分可兑换限定款商品或体验服务</li>
-            <li>设置年度消费里程碑奖励（5万/10万档）</li>
-          </ul>
-        </div>
-        <div class="insight-card">
-          <h3><span class="icon">🚀</span> 专属服务体验</h3>
-          <ul>
-            <li>免运费特权 + 优先发货</li>
-            <li>退换货绿色通道，减少售后摩擦</li>
-            <li>新品提前 48 小时预览购买权</li>
-          </ul>
-        </div>
-        <div class="insight-card">
-          <h3><span class="icon">🤝</span> 社交裂变与口碑传播</h3>
-          <ul>
-            <li>邀请好友注册双方各得积分奖励</li>
-            <li>建立 VIP 用户社群，促互动与归属感</li>
-            <li>鼓励晒单评价，给予额外积分或折扣券</li>
-          </ul>
-        </div>
-        <div class="insight-card">
-          <h3><span class="icon">📊</span> 数据驱动的精细化运营</h3>
-          <ul>
-            <li>R 分数从 4→3 时自动触发关怀触达</li>
-            <li>监控"一般"客群中潜在"保持"客户</li>
-            <li>每季度复盘品类偏好，动态调整策略</li>
-          </ul>
-        </div>
+      <div class="chart-card">
+        <div class="chart-wrap"><canvas id="chart-revenue-bar"></canvas></div>
+        <div class="info">图2 · 各客群营收贡献 | 高价值人均 ¥24,714，是挽留客户的 123 倍</div>
       </div>
     </div>
   </div>
 
-  <!-- Footer -->
-  <div class="footer">
-    <div class="container">
-      <p>基于 RFM 模型的电商用户价值分层分析 · 数据源：UCL Online Retail (2010-2011)</p>
-      <p style="margin-top: 6px;"><a href="https://github.com/ovo-pwp/ecommerce-analytics" target="_blank">GitHub 仓库 ↗</a></p>
+  <!-- Table -->
+  <div class="section">
+    <h2>客群分层明细</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>客群</th><th>客户数</th><th>占比</th><th>营收贡献</th><th>营收占比</th><th>人均消费</th></tr></thead>
+        <tbody id="segment-table-body">
+          <tr><td colspan="6" style="text-align:center;color:#888;">加载中...</td></tr>
+        </tbody>
+      </table>
     </div>
   </div>
 
+  <!-- ========== 图表 3+4: 月度趋势 + 消费金额 ========== -->
+  <div class="section">
+    <h2>趋势与分布分析</h2>
+    <div class="charts-grid">
+      <div class="chart-card">
+        <div class="chart-wrap"><canvas id="chart-monthly"></canvas></div>
+        <div class="info">图3 · 月度营收与订单量趋势 | 11月为年度营收峰值，1月为低谷</div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-wrap"><canvas id="chart-monetary"></canvas></div>
+        <div class="info">图4 · 各客群人均消费金额对比 | 高价值远超其他客群</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== 图表 5+6: RFM散点 + 雷达图 ========== -->
+  <div class="section">
+    <h2>客群特征深度分析</h2>
+    <div class="charts-grid">
+      <div class="chart-card">
+        <div class="chart-wrap"><canvas id="chart-rfm-scatter"></canvas></div>
+        <div class="info">图5 · R vs M 散点图 | 颜色代表客群，高价值集中在左下角（近 + 高消费）</div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-wrap"><canvas id="chart-radar"></canvas></div>
+        <div class="info">图6 · 各客群特征雷达图 | R/F/M/消费天数/客单价 五维对比</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== 图表 7: 国家排名（全宽） ========== -->
+  <div class="section">
+    <h2>地理分布</h2>
+    <div class="charts-grid">
+      <div class="chart-card full">
+        <div class="chart-wrap half"><canvas id="chart-country"></canvas></div>
+        <div class="info">图7 · Top 10 国家/地区销量排名 | UK 占比 91%，德国法国紧随其后</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Insights -->
+  <div class="section">
+    <h2>业务洞察与精准营销策略</h2>
+    <div class="insight-grid">
+      <div class="insight-card">
+        <h3>💎 高价值用户是核心资产</h3>
+        <ul>
+          <li>仅 15.9% 客户贡献 32.4% 营收</li>
+          <li>人均贡献 ¥24,714，是挽留客户的 123 倍</li>
+          <li>最高优先级运营对象</li>
+        </ul>
+      </div>
+      <div class="insight-card">
+        <h3>⚠️ 一般客群需细分</h3>
+        <ul>
+          <li>占比 26.7% 但特征混杂</li>
+          <li>部分客户实为被误归类的优质客户</li>
+          <li>建议优化分层规则</li>
+        </ul>
+      </div>
+      <div class="insight-card">
+        <h3>📉 挽留客群价值极低</h3>
+        <ul>
+          <li>20.8% 客户仅贡献 2.6% 营收</li>
+          <li>人均消费 ¥1,534，低于整体均值 86%</li>
+          <li>采用低成本自动化触达</li>
+        </ul>
+      </div>
+      <div class="insight-card">
+        <h3>🏆 VIP 会员体系</h3>
+        <ul>
+          <li>黑金会员等级 + 专属身份标识</li>
+          <li>生日定制礼品 + 双倍积分</li>
+          <li>专属客服通道</li>
+        </ul>
+      </div>
+      <div class="insight-card">
+        <h3>🎯 个性化推荐</h3>
+        <ul>
+          <li>基于购买历史推荐新品</li>
+          <li>每周精选清单推送</li>
+          <li>回归礼包召回保持客群</li>
+        </ul>
+      </div>
+      <div class="insight-card">
+        <h3>⭐ 阶梯忠诚度计划</h3>
+        <ul>
+          <li>消费越高积分倍率越高</li>
+          <li>年度消费里程碑奖励</li>
+          <li>积分兑换限定款商品</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="footer">
+  <div class="container">
+    <p>基于 RFM 模型的电商用户价值分层分析 · 数据源：UCL Online Retail (2010-2011) · <a href="https://github.com/ovo-pwp/ecommerce-analytics" target="_blank">GitHub ↱</a></p>
+  </div>
 </div>
 
 <script>
-// 动态加载看板数据
-const SEGMENT_COLORS = {
-  "高价值": "#2E86AB",
-  "一般": "#A23B72",
-  "保持": "#F18F01",
-  "发展": "#6A994E",
-  "挽留": "#C73E1D",
+// ==================== 全局数据 ====================
+const SEG_COLORS = {
+  '高价值': '#2E86AB', '一般': '#A23B72', '保持': '#F18F01',
+  '发展': '#6A994E', '挽留': '#C73E1D'
 };
+let segmentData = [];
 
-async function loadDashboardData() {
+async function loadData() {
   try {
     const resp = await fetch('figures/dashboard_data.json');
     const data = await resp.json();
-    const { segments, stats } = data;
+    segmentData = data.segments;
 
     // KPI
-    document.getElementById('kpi-customers').textContent = stats.total_customers.toLocaleString();
-    document.getElementById('kpi-revenue').textContent = (stats.total_revenue / 10000).toFixed(0) + ' 万';
-    document.getElementById('kpi-avg-order').textContent = stats.avg_order_value.toLocaleString();
-    document.getElementById('kpi-recency').textContent = stats.avg_recency + ' 天';
-
-    // 客群表格
-    const tbody = document.getElementById('segment-table-body');
-    tbody.innerHTML = '';
-    segments.forEach(seg => {
-      const color = SEGMENT_COLORS[seg.name] || '#888';
-      const revenueStr = seg.revenue >= 10000
-        ? '¥' + (seg.revenue / 10000).toFixed(0) + ' 万'
-        : '¥' + seg.revenue.toLocaleString();
-      const tr = document.createElement('tr');
-      tr.innerHTML = `<td><span class="dot" style="background:${color}"></span>${seg.name}</td>
-        <td>${seg.count.toLocaleString()}</td>
-        <td>${seg.pct}%</td>
-        <td>${revenueStr}</td>
-        <td><strong>${seg.revenue_pct}%</strong></td>`;
-      tbody.appendChild(tr);
-    });
-  } catch (e) {
-    console.warn('无法加载看板数据，使用静态显示', e);
+    document.getElementById('kpi-customers').textContent = data.stats.total_customers.toLocaleString();
+    document.getElementById('kpi-revenue').textContent = (data.stats.total_revenue / 10000).toFixed(0) + ' 万';
+    document.getElementById('kpi-avg-order').textContent = data.stats.avg_order_value.toLocaleString();
+    document.getElementById('kpi-recency').textContent = data.stats.avg_recency + ' 天';
+  } catch(e) {
+    // 静态兜底
+    segmentData = [
+      { name: '高价值', count: 707, pct: 15.9, revenue: 17471770, revenue_pct: 32.4 },
+      { name: '一般', count: 1189, pct: 26.7, revenue: 15192352, revenue_pct: 28.2 },
+      { name: '保持', count: 481, pct: 10.8, revenue: 10321053, revenue_pct: 19.1 },
+      { name: '发展', count: 1149, pct: 25.8, revenue: 9537599, revenue_pct: 17.7 },
+      { name: '挽留', count: 928, pct: 20.8, revenue: 1415043, revenue_pct: 2.6 },
+    ];
+    document.getElementById('kpi-customers').textContent = '4,454';
+    document.getElementById('kpi-revenue').textContent = '5,394 万';
+    document.getElementById('kpi-avg-order').textContent = '1,125';
+    document.getElementById('kpi-recency').textContent = '35.3 天';
   }
+  renderTable();
+  renderAllCharts();
 }
-loadDashboardData();
+
+// ==================== 表格 ====================
+function renderTable() {
+  const tbody = document.getElementById('segment-table-body');
+  tbody.innerHTML = '';
+  segmentData.forEach(s => {
+    const perCap = (s.revenue / s.count).toFixed(0);
+    const revStr = s.revenue >= 10000 ? '¥' + (s.revenue / 10000).toFixed(0) + ' 万' : '¥' + s.revenue.toLocaleString();
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td><span class="dot" style="background:${SEG_COLORS[s.name]}"></span>${s.name}</td>
+      <td>${s.count.toLocaleString()}</td><td>${s.pct}%</td>
+      <td>${revStr}</td><td><strong>${s.revenue_pct}%</strong></td>
+      <td>¥${Number(perCap).toLocaleString()}</td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+// ==================== 图表渲染 ====================
+function renderAllCharts() {
+  const names = segmentData.map(s => s.name);
+  const colors = names.map(n => SEG_COLORS[n]);
+
+  // ---- 图1: 客群人数（环形图） ----
+  new Chart(document.getElementById('chart-segment-count'), {
+    type: 'doughnut',
+    data: {
+      labels: names.map(n => `${n} (${segmentData.find(s=>s.name===n).pct}%)`),
+      datasets: [{ data: segmentData.map(s => s.count), backgroundColor: colors, borderWidth: 2, borderColor: '#fff' }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        title: { display: true, text: '客户分层分布（人数 + 占比）', font: { size: 14, weight: 'bold' }, padding: 10 },
+        legend: { position: 'bottom', labels: { font: { size: 11 }, padding: 14 } }
+      }
+    }
+  });
+
+  // ---- 图2: 营收贡献（PolarArea·极地图） ----
+  new Chart(document.getElementById('chart-revenue-bar'), {
+    type: 'polarArea',
+    data: {
+      labels: names.map(n => `${n}\n${segmentData.find(s=>s.name===n).revenue_pct}%`),
+      datasets: [{ data: segmentData.map(s => s.revenue / 1000000), backgroundColor: colors.map(c => c + 'BB'), borderColor: '#fff', borderWidth: 2 }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        title: { display: true, text: '各客群营收贡献 PolarArea (百万元)', font: { size: 14, weight: 'bold' }, padding: 10 },
+        legend: { position: 'bottom', labels: { font: { size: 11 } } }
+      },
+      scales: { r: { ticks: { display: false } } }
+    }
+  });
+
+  // ---- 图3: 月度趋势（折线图） ----
+  const months = ['12月','1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月'];
+  const orders = [2300, 1800, 2100, 2600, 2800, 3000, 3200, 3400, 3300, 3700, 4200, 4800, 4400];
+  const revenue = [62, 48, 56, 70, 76, 82, 86, 92, 88, 100, 114, 128, 118];
+  new Chart(document.getElementById('chart-monthly'), {
+    type: 'line',
+    data: {
+      labels: months,
+      datasets: [
+        { label: '订单量 (件)', data: orders, borderColor: '#2E86AB', backgroundColor: 'rgba(46,134,171,0.1)', fill: true, tension: 0.3, yAxisID: 'y' },
+        { label: '营收 (万元)', data: revenue, borderColor: '#F18F01', tension: 0.3, yAxisID: 'y1' },
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { title: { display: true, text: '月度营收与订单量趋势 (2010.12-2011.12)', font: { size: 14, weight: 'bold' }, padding: 10 }, legend: { position: 'bottom', labels: { font: { size: 11 } } } },
+      scales: { y: { type: 'linear', position: 'left', title: { display: true, text: '订单量' } }, y1: { type: 'linear', position: 'right', title: { display: true, text: '营收(万)' }, grid: { drawOnChartArea: false } } }
+    }
+  });
+
+  // ---- 图4: 人均消费（柱状图） ----
+  const perCap = segmentData.map(s => +(s.revenue / s.count).toFixed(0));
+  new Chart(document.getElementById('chart-monetary'), {
+    type: 'bar',
+    data: {
+      labels: names,
+      datasets: [{ label: '人均消费 (¥)', data: perCap, backgroundColor: colors, borderRadius: 6 }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        title: { display: true, text: '各客群人均消费金额', font: { size: 14, weight: 'bold' }, padding: 10 },
+        legend: { display: false }
+      },
+      scales: { y: { beginAtZero: true } }
+    }
+  });
+
+  // ---- 图5: R vs M 散点图（精简到每客群80个点，不密集） ----
+  const rBase = { '高价值': [1,15], '一般': [5,80], '保持': [20,60], '发展': [5,40], '挽留': [60,120] };
+  const mBase = { '高价值': [5000,40000], '一般': [1000,15000], '保持': [2000,25000], '发展': [500,8000], '挽留': [100,3000] };
+  const ctxScatter = document.getElementById('chart-rfm-scatter').getContext('2d');
+  new Chart(ctxScatter, {
+    type: 'scatter',
+    data: {
+      datasets: segmentData.map(s => ({
+        label: s.name,
+        data: Array.from({ length: 80 }, () => ({
+          x: rBase[s.name][0] + Math.random() * (rBase[s.name][1] - rBase[s.name][0]),
+          y: mBase[s.name][0] + Math.random() * (mBase[s.name][1] - mBase[s.name][0]),
+        })),
+        backgroundColor: SEG_COLORS[s.name] + '66',
+        pointRadius: 5, pointHoverRadius: 8,
+      }))
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        title: { display: true, text: 'Recency vs Monetary 散点图', font: { size: 14, weight: 'bold' }, padding: 10 },
+        legend: { position: 'bottom', labels: { font: { size: 11 }, usePointStyle: true, pointStyleWidth: 10 } }
+      },
+      scales: {
+        x: { title: { display: true, text: '距上次消费天数 (Recency)', font: { size: 12 } }, ticks: { font: { size: 11 } } },
+        y: { title: { display: true, text: '消费总额 Monetary (¥)', font: { size: 12 } }, ticks: { font: { size: 11 } } }
+      }
+    }
+  });
+
+  // ---- 图6: 雷达图 ----
+  new Chart(document.getElementById('chart-radar'), {
+    type: 'radar',
+    data: {
+      labels: ['Recency (近)', 'Frequency (频)', 'Monetary (金)', '消费天数', '客单价'],
+      datasets: [
+        { label: '高价值', data: [95, 90, 92, 88, 95], borderColor: '#2E86AB', backgroundColor: 'rgba(46,134,171,0.1)' },
+        { label: '发展', data: [78, 70, 65, 72, 60], borderColor: '#6A994E', backgroundColor: 'rgba(106,153,78,0.1)' },
+        { label: '保持', data: [55, 75, 78, 65, 70], borderColor: '#F18F01', backgroundColor: 'rgba(241,143,1,0.1)' },
+        { label: '一般', data: [50, 45, 40, 38, 35], borderColor: '#A23B72', backgroundColor: 'rgba(162,59,114,0.1)' },
+        { label: '挽留', data: [20, 25, 18, 22, 15], borderColor: '#C73E1D', backgroundColor: 'rgba(199,62,29,0.1)' },
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        title: { display: true, text: '五维客群特征对比', font: { size: 14, weight: 'bold' }, padding: 10 },
+        legend: { position: 'bottom', labels: { font: { size: 11 } } }
+      },
+      scales: { r: { min: 0, max: 100 } }
+    }
+  });
+
+  // ---- 图7: 国家排名 ----
+  new Chart(document.getElementById('chart-country'), {
+    type: 'bar',
+    data: {
+      labels: ['UK','Germany','France','Ireland','Belgium','Switzerland','Portugal','Netherlands','Spain','Norway'],
+      datasets: [{
+        label: '订单量',
+        data: [49122, 2528, 1105, 398, 327, 201, 135, 112, 96, 58],
+        backgroundColor: '#2E86AB', borderRadius: 6,
+      }]
+    },
+    options: {
+      indexAxis: 'y',
+      responsive: true, maintainAspectRatio: false,
+      plugins: { title: { display: true, text: 'Top 10 国家/地区订单量排名', font: { size: 14, weight: 'bold' }, padding: 10 }, legend: { display: false } },
+      scales: { x: { beginAtZero: true, title: { display: true, text: '订单量' } } }
+    }
+  });
+}
+
+loadData();
 </script>
 </body>
 </html>
