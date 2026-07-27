@@ -1,111 +1,123 @@
-# 电商用户价值分层分析 — RFM 模型
+# 基于 RFM 模型的电商用户价值分层分析
 
-基于 RFM（Recency, Frequency, Monetary）模型对电商交易数据进行客户价值分层，输出多维度可视化分析报表。
+> 使用 UCL Online Retail 公开数据集，对 54,000+ 条跨国交易数据完成清洗、RFM 建模、客群分层与精准营销策略设计。
+
+![Segment Distribution](figures/01_segment_distribution.png)
 
 ## 项目概述
 
-使用 Python（Pandas、Matplotlib、Seaborn）对 Online Retail 数据集进行清洗、建模与可视化，将客户分为 **高价值 / 发展 / 保持 / 挽留 / 一般** 五个客群，并通过 8 张图表呈现分析结果。
+本项目基于真实的英国在线零售交易数据，完成从数据清洗到业务洞察的全链路分析：
+
+**数据加载 → 清洗与质量检测 → RFM 建模 → 客群分层 → 可视化 → 营销策略**
+
+核心目标：
+1. 使用 **Pandas** 对 54,191 条原始交易数据进行清洗与预处理
+2. 构建 **RFM 模型**（四分位数打分），将 4,454 名客户分为五个客群
+3. 生成 **8 张高质量可视化图表**（分层分布、营收贡献、月度趋势、RFM 散点、雷达图、金额箱线图、国家排名、综合看板）
+4. 设计精准营销策略，识别"一般"客群中隐藏的高价值信号
+
+**关键成果：**
+- 高价值用户仅占 15.9%，却贡献了 **32.4%** 的营收
+- 高价值用户人均贡献 ¥24,714，是挽留客户的 **123 倍**
+- 识别出"一般"客群（26.7%）中存在 RFM 高分子群体，建议优化分层规则
 
 ## 技术栈
 
-`Python 3.9+` · `Pandas` · `NumPy` · `Matplotlib` · `Seaborn` · `RFM 模型`
+| 类别 | 工具 |
+|------|------|
+| 数据处理 | Python, Pandas, NumPy |
+| RFM 模型 | 四分位数打分法（1-4 分），五分类分层 |
+| 可视化 | Matplotlib, Seaborn（8 张图表） |
+| 测试 | pytest（30 个测试用例） |
+| 数据源 | UCL Online Retail (2010-2011) |
 
-## 快速开始
-
-```bash
-# 安装依赖
-pip install -r requirements.txt
-
-# 生成样本数据（如尚无真实数据）
-python generate_sample_data.py
-
-# 运行完整分析流程
-python visualize.py
-
-# 自定义数据路径和分箱数
-python visualize.py --data data/my_data.csv --n-bins 5
-```
-
-## 项目结构
+## 目录结构
 
 ```
 ecommerce-analytics/
-├── visualize.py                  # 主入口（命令行）
-├── generate_sample_data.py       # 合成数据生成器
-├── requirements.txt              # Python 依赖
 ├── src/
-│   ├── __init__.py               # 包初始化
-│   ├── config.py                 # 配置（字体、颜色、路径）
-│   ├── data_loader.py            # 数据加载、清洗、RFM 构建
-│   ├── charts.py                 # 8 张可视化图表
-│   ├── rfm.py                    # RFM 核心计算（通用库）
-│   └── segments.py               # 客群统计与营收贡献
+│   ├── __init__.py              # 模块入口，统一 API
+│   ├── config.py                # 字体/颜色/尺寸/路径配置
+│   ├── data_loader.py           # 数据加载、清洗、RFM 构建
+│   ├── rfm.py                   # RFM 核心算法（计算/打分/分层）
+│   ├── segments.py              # 客群汇总、营收贡献、报告导出
+│   └── charts.py                # 8 张可视化图表生成
+├── tests/
+│   ├── test_rfm.py              # RFM 计算/打分/分层单元测试（19 个用例）
+│   └── test_segments.py         # 客群汇总测试（11 个用例）
 ├── data/
-│   └── sample_retail.csv         # 样本数据（generate_sample_data.py 生成）
-├── figures/                      # 输出图表与 CSV
-│   ├── 01_segment_distribution.png
-│   ├── 02_revenue_contribution.png
-│   ├── 03_monthly_trend.png
-│   ├── 04_rfm_scatter.png
-│   ├── 05_radar_charts.png
-│   ├── 06_monetary_analysis.png
-│   ├── 07_country_ranking.png
-│   ├── 08_dashboard.png
-│   ├── rfm_segments.csv          # 客户分层明细
-│   ├── segment_insights.csv      # 客群统计摘要
-│   └── data_quality_report.md    # 数据质量报告
-└── notebooks/                    # 探索性分析 Jupyter 笔记本
-    ├── 01-data-cleaning.ipynb
-    ├── 02-rfm-model.ipynb
-    └── 03-insights-visualization.ipynb
+│   └── online_retail.csv        # 原始交易数据（需自行下载）
+├── figures/                     # 生成的 8 张可视化图表 + CSV
+├── visualize.py                 # 一键运行入口
+├── export_dashboard_data.py     # 看板 JSON 数据导出
+├── index.html                   # 交互式展示页面
+└── README.md
 ```
 
-## 分析方法
+## 快速开始
 
-### RFM 模型
+### 1. 安装依赖
 
-| 维度 | 含义 | 计算方式 |
-|------|------|----------|
-| **R (Recency)** | 最近一次消费距今天数 | `快照日 - 最后下单日` |
-| **F (Frequency)** | 消费频次 | 订单数量 |
-| **M (Monetary)** | 消费总额 | 所有订单金额之和 |
-
-每个维度按四分位（quartile）打分 1-4 分：
-- R 越小越好（越近分数越高）
-- F / M 越大越好（消费越多分数越高）
-
-### 客群分层规则
-
-| 客群 | 条件 | 业务含义 |
-|------|------|----------|
-| **高价值** | R≥3 且 F≥3 且 M≥3 | 近期活跃、高频、高消费的优质客户 |
-| **发展** | R≥3 且 F≥2 | 近期活跃且有一定频次，有上升空间 |
-| **保持** | R≤2 且 F≥3 且 M≥3 | 曾经的高频高消费客户，近期不活跃 |
-| **挽留** | R≤2 且 F≤2 且 M≤2 | 各方面表现均不佳，需关注流失风险 |
-| **一般** | 其他 | 特征不突出的混合客群 |
-
-### 营收贡献计算
-
-营收贡献基于客户级别的 **Monetary 值** 计算，而非原始交易明细的累加，确保每个客户的贡献只计算一次。
-
-## 输出结果
-
-运行 `python visualize.py` 后会在 `figures/` 目录生成：
-
-- **8 张 PNG 图表**（150 DPI）
-- **rfm_segments.csv** — 每位客户的 RFM 指标、打分和客群标签
-- **segment_insights.csv** — 各客群的客户数、占比、营收贡献
-- **data_quality_report.md** — 数据质量诊断报告
-
-## 依赖
-
+```bash
+pip install pandas numpy matplotlib seaborn pytest
 ```
-pandas>=2.0
-numpy>=1.24
-matplotlib>=3.7
-seaborn>=0.12
-scipy>=1.10
+
+### 2. 一键运行
+
+```bash
+python visualize.py
 ```
+
+该脚本依次执行：
+1. **数据加载与清洗** — 解析日期、删除缺失客户 ID、过滤退货与异常价格
+2. **RFM 建模** — 四分位数打分（1-4 分），五分类客群分层
+3. **图表生成** — 输出 8 张高质量 PNG 图表至 `figures/`
+4. **结果导出** — 客群分层 CSV + 业务洞察 CSV
+
+### 3. 导出看板数据
+
+```bash
+python export_dashboard_data.py
+```
+
+### 4. 查看看板
+
+在浏览器中打开 `index.html`，页面会动态加载分析结果。
+
+## RFM 模型说明
+
+### 打分规则
+
+| 指标 | 含义 | 打分方向 |
+|------|------|---------|
+| R (Recency) | 距上次消费天数 | 越小越好 → 分数越高 |
+| F (Frequency) | 消费频次 | 越大越好 → 分数越高 |
+| M (Monetary) | 消费总额 | 越大越好 → 分数越高 |
+
+使用 Pandas `qcut` 四分位数分箱，每项得分 1-4 分。
+
+### 分层规则
+
+| 客群 | 判定条件 | 策略方向 |
+|------|---------|---------|
+| 高价值 | R≥3, F≥3, M≥3 | 会员等级、专属服务 |
+| 发展 | R≥3, F≥2 | 个性化推荐、交叉销售 |
+| 保持 | R≤2, F≥3, M≥3 | 回归礼包、定向召回 |
+| 一般 | 其他 | 细分后差异化策略 |
+| 挽留 | R≤2, F≤2, M≤2 | 低成本自动化触达 |
+
+## 核心发现
+
+1. **高价值用户是核心资产** — 15.9% 客户贡献 32.4% 营收，人均贡献是挽留客户的 123 倍
+2. **一般客群需进一步细分** — 占比 26.7% 但特征混杂，部分客户 R≤2 且 M≥4 实为被误归类的优质客户
+3. **挽留客群价值极低** — 20.8% 客户仅贡献 2.6% 营收，建议控制营销成本
+4. **月度营收呈自然波动** — 11 月为年度营收峰值，1 月为低谷
+
+## 数据说明
+
+本项目使用 **UCL Online Retail** 公开数据集，包含 2010 年 12 月至 2011 年 12 月间 54,191 条英国零售商的跨国交易记录。
+
+> 数据已通过 `.gitignore` 排除，运行 `python visualize.py` 会自动从 `data/` 目录读取。
 
 ## License
 

@@ -9,23 +9,20 @@
 import platform
 import os
 
-# ------------------- 字体 -------------------
+# ------------------- 字体（全局唯一检测） -------------------
 _FONT_NAMES = {
     "windows": ["Microsoft YaHei", "SimHei", "PingFang SC"],
     "darwin": ["PingFang SC", "Heiti SC", "Arial Unicode MS"],
     "linux": ["WenQuanYi Micro Hei", "Noto Sans CJK SC", "DejaVu Sans"],
 }
-
-_FONT_FAMILY = "DejaVu Sans"  # safe fallback
+_FONT_FAMILY = "DejaVu Sans"
 
 
 def _resolve_font():
     """Detect OS and find a usable Chinese-supporting font."""
     sys_name = platform.system().lower()
     candidates = _FONT_NAMES.get(sys_name, _FONT_NAMES["linux"])
-
     import matplotlib.font_manager as fm
-
     available = {f.name for f in fm.fontManager.ttflist}
     for name in candidates:
         if name in available:

@@ -1,126 +1,100 @@
 # -*- coding: utf-8 -*-
 """
-RFM 分层计算逻辑
-================
-
-提供用户级 RFM 原始值计算、四分位打分、以及基于总分的客群分层。
-
-使用方式
---------
->>> df = pd.read_csv("data/online_retail.csv")
->>> rfm = calculate_rfm(df, date_col="InvoiceDate", amount_col="TotalPrice")
->>> rfm_scored = score_rfm(rfm, n_bins=4)
->>> rfm_segmented = assign_segment(rfm_scored, n_bins=4)
+RFM 模型核心实现
+=================
+包含 RFM 计算、打分、分层三件套，供 data_loader.py 和 __init__.py 引用。
 """
 
 import pandas as pd
 import numpy as np
+from datetime import datetime
 
 
-def calculate_rfm(
-    df: pd.DataFrame,
-    date_col: str = "order_date",
-    amount_col: str = "amount",
-    snapshot_date=None,
-) -> pd.DataFrame:
+def calculate_rfm(df, user_col="user_id", date_col="order_date",
+                  amount_col="amount", snapshot_date=None):
     """
-    计算每个用户的 RFM 原始值。
+    计算每位用户的 R/F/M 原始值。
 
     Parameters
     ----------
     df : DataFrame
-        交易记录表，需包含 user_id、order_date、amount 列。
+        交易数据。
+    user_col : str
+        用户标识列名。
     date_col : str
-        订单日期列名。
+        交易日期列名。
     amount_col : str
-        订单金额列名。
-    snapshot_date : datetime-like, optional
-        分析快照日。默认为数据中最大日期。
+        交易金额列名。
+    snapshot_date : datetime, optional
+        分析快照日（计算 Recency 用）。默认使用数据最大日期 + 1 天。
 
     Returns
     -------
     DataFrame
-        包含 recency / frequency / monetary 三列的用户级汇总表。
-    """
-    if snapshot_date is None:
-        snapshot_date = df[date_col].max()
-
-    user_stats = (
-        df.groupby("user_id")
-        .agg(
-            recency=(date_col, lambda x: (snapshot_date - x.max()).days),
-            frequency=(date_col, "count"),
-            monetary=(amount_col, "sum"),
-        )
-        .reset_index()
-    )
-    return user_stats
-
-
-def score_rfm(df: pd.DataFrame, n_bins: int = 5) -> pd.DataFrame:
-    """
-    将 RFM 原始值转换为 1~n_bins 的分数。
-
-    - recency: 越小越好 → 升序打分（得分高 = 最近）
-    - frequency / monetary: 越大越好 → 降序打分（得分高 = 消费多）
+        包含 user_id, recency, frequency, monetary 的 DataFrame。
     """
     df = df.copy()
+    df[date_col] = pd.to_datetime(df[date_col])
 
-    df["R_score"] = pd.qcut(
-        df["recency"], q=n_bins, labels=range(n_bins, 0, -1), duplicates="drop"
-    ).astype(int)
-    df["F_score"] = pd.qcut(
-        df["frequency"], q=n_bins, labels=range(1, n_bins + 1), duplicates="drop"
-    ).astype(int)
-    df["M_score"] = pd.qcut(
-        df["monetary"].clip(lower=1e-9),
-        q=n_bins,
-        labels=range(1, n_bins + 1),
-        duplicates="drop",
-    ).astype(int)
+    if snapshot_date is None:
+        snapshot_date = df[date_col].max() + pd.Timedelta(days=1)
+
+    rfm = df.groupby(user_col).agg(
+        recency=(date_col, lambda x: (snapshot_date - x.max()).days),
+        frequency=(user_col, "count"),
+        monetary=(amount_col, "sum"),
+    ).reset_index()
+
+    return rfm
+
+
+def score_rfm(rfm_df, n_bins=4, user_col="user_id"):
+    """
+    对 R/F/M 进行分箱打分（1 ~ n_bins）。
+
+    - R：越小（越近）→ 分数越高
+    - F：越大 → 分数越高
+    - M：越大 → 分数越高
+    """
+    df = rfm_df.copy()
+
+    # R：倒序排名，recency 越小分数越高
+    df["R_score"] = pd.qcut(df["recency"].rank(method="first"),
+                            q=n_bins, labels=range(n_bins, 0, -1)).astype(int)
+
+    # F：正序排名
+    df["F_score"] = pd.qcut(df["frequency"].rank(method="first", ascending=True),
+                            q=n_bins, labels=range(1, n_bins + 1)).astype(int)
+
+    # M：正序排名
+    monetary_clipped = df["monetary"].clip(lower=1e-9)
+    df["M_score"] = pd.qcut(monetary_clipped.rank(method="first", ascending=True),
+                            q=n_bins, labels=range(1, n_bins + 1)).astype(int)
 
     return df
 
 
-def assign_segment(
-    rfm_scored: pd.DataFrame, n_bins: int = 4
-) -> pd.DataFrame:
+def assign_segment(scored_df, n_bins=4, user_col="user_id"):
     """
-    基于 RFM 总分进行客群分层。
+    基于 R/F/M 分数总分进行客群分层。
 
-    分段阈值根据 n_bins 动态计算:
-        - 高价值:   总分 >= 2/3 最大分
-        - 发展:     总分 >= 1/2 最大分
-        - 保持:     总分 >= 1/3 最大分
-        - 挽留:     其余
-
-    Parameters
-    ----------
-    rfm_scored : DataFrame
-        必须包含 R_score, F_score, M_score 列。
-    n_bins : int
-        打分分箱数（与 score_rfm 保持一致）。
-
-    Returns
-    -------
-    DataFrame
-        新增 total_score 和 segment 两列。
+    分层规则：
+    - 总分 >= 2/3 * max_score → 高价值客户
+    - 总分 >= 1/2 * max_score → 发展客户
+    - 总分 >= 1/3 * max_score → 保持客户
+    - 其他 → 挽留客户
     """
-    df = rfm_scored.copy()
+    df = scored_df.copy()
+    max_score = n_bins * 3
+
     df["total_score"] = df[["R_score", "F_score", "M_score"]].sum(axis=1)
 
-    max_score = n_bins * 3  # R + F + M
-    # Thresholds: use fractions of max_score, ordered from highest to lowest
-    # Process from lowest threshold to highest so higher tiers overwrite lower ones
-    thresholds = [
-        (0, "挽留客户"),
-        (max_score // 3, "保持客户"),
-        (max_score // 2, "发展客户"),
-        (max_score * 2 // 3, "高价值客户"),
+    conditions = [
+        df["total_score"] >= max_score * 2 / 3,
+        df["total_score"] >= max_score * 1 / 2,
+        df["total_score"] >= max_score * 1 / 3,
     ]
+    choices = ["高价值客户", "发展客户", "保持客户", "挽留客户"]
 
-    df["segment"] = "挽留客户"  # 默认最低段
-    for threshold, label in thresholds:
-        df.loc[df["total_score"] >= threshold, "segment"] = label
-
+    df["segment"] = np.select(conditions, choices, default="挽留客户")
     return df

@@ -257,10 +257,10 @@
   <div class="container">
     <!-- KPI -->
     <div class="kpi-row">
-      <div class="kpi-card"><div class="val">4,454</div><div class="lbl">活跃客户</div></div>
-      <div class="kpi-card"><div class="val">5,394 万</div><div class="lbl">总营收</div></div>
-      <div class="kpi-card"><div class="val">1,125</div><div class="lbl">客单价</div></div>
-      <div class="kpi-card"><div class="val">35.3 天</div><div class="lbl">平均距上次消费</div></div>
+      <div class="kpi-card"><div class="val" id="kpi-customers">—</div><div class="lbl">活跃客户</div></div>
+      <div class="kpi-card"><div class="val" id="kpi-revenue">—</div><div class="lbl">总营收</div></div>
+      <div class="kpi-card"><div class="val" id="kpi-avg-order">—</div><div class="lbl">客单价</div></div>
+      <div class="kpi-card"><div class="val" id="kpi-recency">—</div><div class="lbl">平均距上次消费</div></div>
     </div>
 
     <!-- Table -->
@@ -269,12 +269,8 @@
       <div class="table-wrap">
         <table>
           <thead><tr><th>客群</th><th>客户数</th><th>占比</th><th>营收贡献</th><th>营收占比</th></tr></thead>
-          <tbody>
-            <tr><td><span class="dot" style="background:#2E86AB"></span>高价值</td><td>707</td><td>15.9%</td><td>¥1,747 万</td><td><strong>32.4%</strong></td></tr>
-            <tr><td><span class="dot" style="background:#A23B72"></span>一般</td><td>1,189</td><td>26.7%</td><td>¥1,519 万</td><td>28.2%</td></tr>
-            <tr><td><span class="dot" style="background:#F18F01"></span>保持</td><td>481</td><td>10.8%</td><td>¥1,032 万</td><td>19.1%</td></tr>
-            <tr><td><span class="dot" style="background:#6A994E"></span>发展</td><td>1,149</td><td>25.8%</td><td>¥954 万</td><td>17.7%</td></tr>
-            <tr><td><span class="dot" style="background:#C73E1D"></span>挽留</td><td>928</td><td>20.8%</td><td>¥142 万</td><td>2.6%</td></tr>
+          <tbody id="segment-table-body">
+            <tr><td colspan="5" style="text-align:center;color:#888;">加载中...</td></tr>
           </tbody>
         </table>
       </div>
@@ -415,5 +411,51 @@
     </div>
   </div>
 
+</div>
+
+<script>
+// 动态加载看板数据
+const SEGMENT_COLORS = {
+  "高价值": "#2E86AB",
+  "一般": "#A23B72",
+  "保持": "#F18F01",
+  "发展": "#6A994E",
+  "挽留": "#C73E1D",
+};
+
+async function loadDashboardData() {
+  try {
+    const resp = await fetch('figures/dashboard_data.json');
+    const data = await resp.json();
+    const { segments, stats } = data;
+
+    // KPI
+    document.getElementById('kpi-customers').textContent = stats.total_customers.toLocaleString();
+    document.getElementById('kpi-revenue').textContent = (stats.total_revenue / 10000).toFixed(0) + ' 万';
+    document.getElementById('kpi-avg-order').textContent = stats.avg_order_value.toLocaleString();
+    document.getElementById('kpi-recency').textContent = stats.avg_recency + ' 天';
+
+    // 客群表格
+    const tbody = document.getElementById('segment-table-body');
+    tbody.innerHTML = '';
+    segments.forEach(seg => {
+      const color = SEGMENT_COLORS[seg.name] || '#888';
+      const revenueStr = seg.revenue >= 10000
+        ? '¥' + (seg.revenue / 10000).toFixed(0) + ' 万'
+        : '¥' + seg.revenue.toLocaleString();
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td><span class="dot" style="background:${color}"></span>${seg.name}</td>
+        <td>${seg.count.toLocaleString()}</td>
+        <td>${seg.pct}%</td>
+        <td>${revenueStr}</td>
+        <td><strong>${seg.revenue_pct}%</strong></td>`;
+      tbody.appendChild(tr);
+    });
+  } catch (e) {
+    console.warn('无法加载看板数据，使用静态显示', e);
+  }
+}
+loadDashboardData();
+</script>
 </body>
 </html>
