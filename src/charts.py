@@ -105,7 +105,7 @@ def plot_revenue_contribution(rfm):
         autotext.set_fontsize(11)
         autotext.set_fontweight("bold")
 
-    ax.set_title("各客群营收贡献占比", fontsize=TITLE_SIZE, fontweight="bold", pad=20)
+    ax.set_title("各客群金额占比", fontsize=TITLE_SIZE, fontweight="bold", pad=20)
     plt.tight_layout()
 
     save_fig(fig, "02_revenue_contribution.png")
@@ -124,14 +124,14 @@ def plot_monthly_trend(df):
     fig, ax1 = plt.subplots(figsize=(12, 8))
 
     ax1.set_xlabel("月份", fontsize=LABEL_SIZE)
-    ax1.set_ylabel("月度营收", fontsize=LABEL_SIZE, color="#2E86AB")
+    ax1.set_ylabel("月度金额", fontsize=LABEL_SIZE, color="#2E86AB")
     bars = ax1.bar(
         monthly_revenue.index.astype(str),
         monthly_revenue.values,
         color="#2E86AB",
         alpha=0.7,
         width=0.6,
-        label="营收",
+        label="金额",
     )
     ax1.tick_params(axis="y", labelcolor="#2E86AB")
     ax1.set_xticks(range(len(monthly_revenue)))
@@ -145,16 +145,16 @@ def plot_monthly_trend(df):
         marker="o",
         linewidth=2,
         markersize=6,
-        label="订单量",
+        label="明细行数",
     )
-    ax2.set_ylabel("订单量", fontsize=LABEL_SIZE, color="#C73E1D")
+    ax2.set_ylabel("明细行数", fontsize=LABEL_SIZE, color="#C73E1D")
     ax2.tick_params(axis="y", labelcolor="#C73E1D")
 
     lines1, labels1 = ax1.get_legend_handles_labels()
     lines2, labels2 = ax2.get_legend_handles_labels()
     ax1.legend(lines1 + lines2, labels1 + labels2, loc="upper left", fontsize=11)
 
-    ax1.set_title("月度营收与订单量趋势", fontsize=TITLE_SIZE, fontweight="bold", pad=20)
+    ax1.set_title("月度金额与明细行数趋势", fontsize=TITLE_SIZE, fontweight="bold", pad=20)
     plt.tight_layout()
 
     save_fig(fig, "03_monthly_trend.png")
@@ -241,7 +241,7 @@ def plot_monetary_analysis(rfm):
     fig, axes = plt.subplots(1, 2, figsize=(12, 8))
 
     # 左侧：整体消费金额分布
-    upper = rfm["Monetary"].quantile(0.95)
+    upper = rfm["Monetary"].max() * 1.05
     axes[0].hist(rfm["Monetary"], bins=50, color="#2E86AB", alpha=0.8, edgecolor="white", linewidth=0.5)
     axes[0].axvline(
         rfm["Monetary"].median(),
@@ -305,7 +305,9 @@ def plot_country_ranking(df):
             fontsize=10,
         )
 
-    ax.set_xlabel("总营收", fontsize=LABEL_SIZE)
+    ax.invert_yaxis()
+    ax.margins(x=.18)
+    ax.set_xlabel("金额合计", fontsize=LABEL_SIZE)
     ax.set_ylabel("国家/地区", fontsize=LABEL_SIZE)
     ax.set_title("Top 10 国家/地区消费额排名", fontsize=TITLE_SIZE, fontweight="bold", pad=20)
     ax.tick_params(labelsize=TICK_SIZE)
@@ -319,98 +321,78 @@ def plot_country_ranking(df):
 # 图 8: 综合仪表盘（一页汇总）
 # ====================================================================
 def plot_dashboard(df, rfm):
-    from .segments import segment_summary, revenue_contribution
+    """以同一份有效明细与五档 RFM 生成可复核的总览图。"""
+    ink, accent, teal = "#103b42", "#ce6c36", "#087a76"
+    fig = plt.figure(figsize=(16, 10), facecolor="#f7f6f0")
+    fig.text(0.06, 0.936, "电商客户价值分层", color=ink, weight="bold", fontsize=25)
+    dates = df["InvoiceDate"]
+    period = f"{dates.min():%Y.%m.%d} — {dates.max():%Y.%m.%d}"
+    fig.text(0.94, 0.94, period, ha="right", fontsize=12, color=teal)
+    fig.text(0.06, 0.89, "RFM  /  正数量、正单价且有客户编号的有效明细", color=teal, fontsize=12)
 
-    fig = plt.figure(figsize=(20, 14))
-    fig.suptitle("电商客户价值分析 - 综合看板", fontsize=24, fontweight="bold", y=0.98)
+    grouped = rfm.groupby("Segment")
+    amount = grouped["Monetary"].sum().sort_values(ascending=False)
+    counts = grouped.size().reindex(amount.index)
+    metrics = [
+        ("客户数", f"{len(rfm):,}"), ("有效明细行", f"{len(df):,}"),
+        ("金额合计", f"{amount.sum():,.2f}"), ("每行平均金额", f"{df.TotalPrice.mean():,.2f}"),
+    ]
+    for i, (name, value) in enumerate(metrics):
+        x = 0.06 + 0.23 * i
+        fig.text(x, 0.812, name, color=ink, fontsize=12)
+        fig.text(x, 0.76, value, color=teal, fontsize=23, weight="bold")
 
-    gs = GridSpec(2, 6, figure=fig, hspace=0.3, wspace=0.25)
+    gs = GridSpec(2, 2, figure=fig, top=.676, bottom=.085, left=.096,
+                  right=.955, wspace=.32, hspace=.58)
+    def panel(row, col, title):
+        ax = fig.add_subplot(gs[row, col], facecolor="#f7f6f0")
+        ax.set_title(title, fontsize=14, weight="bold", color=ink, loc="left", pad=14)
+        ax.tick_params(labelsize=10, colors=ink)
+        ax.spines[:].set_visible(False)
+        ax.grid(False)
+        return ax
 
-    total_customers = len(rfm)
-    total_revenue = df["TotalPrice"].sum()
-    avg_order_value = df["TotalPrice"].mean()
-    top_segment = rfm["Segment"].value_counts().index[0]
-    top_pct = (rfm["Segment"].value_counts().iloc[0] / total_customers) * 100
+    ax = panel(0, 0, "客户占比与金额占比（%）")
+    y = np.arange(len(amount))
+    for values, offset, label, color in [
+        (counts / counts.sum() * 100, -.19, "客户占比", "#86c7bf"),
+        (amount / amount.sum() * 100, .19, "金额占比", teal),
+    ]:
+        bars = ax.barh(y + offset, values, height=.32, color=color, label=label)
+        ax.bar_label(bars, fmt="%.1f", padding=5, fontsize=9, color=ink)
+    ax.set_yticks(y, amount.index)
+    ax.invert_yaxis()
+    ax.set_xticks([])
+    ax.margins(x=.16)
+    ax.legend(loc="upper right", fontsize=9, frameon=False, ncols=2, bbox_to_anchor=(1.0, 1.23))
 
-    # --- KPI 卡片 ---
-    # 卡片1: 总客户数
-    ax1 = fig.add_subplot(gs[0, 0])
-    ax1.axis("off")
-    ax1.text(0.5, 0.7, "总客户数", ha="center", fontsize=13, color="#555")
-    ax1.text(0.5, 0.3, "{:,}".format(total_customers), ha="center", fontsize=28, fontweight="bold", color="#2E86AB")
-    ax1.text(0.5, 0.05, "名活跃客户", ha="center", fontsize=11, color="#888")
+    ax = panel(0, 1, "客群人均金额")
+    bars = ax.barh(amount.index, amount/counts, color=teal, height=.56)
+    bars[0].set_color(accent)
+    ax.bar_label(bars, fmt="%.2f", padding=6, color=ink)
+    ax.invert_yaxis()
+    ax.set_xticks([])
+    ax.margins(x=.22)
 
-    # 卡片2: 总营收
-    ax2 = fig.add_subplot(gs[0, 1])
-    ax2.axis("off")
-    ax2.text(0.5, 0.7, "总营收", ha="center", fontsize=13, color="#555")
-    ax2.text(0.5, 0.3, "{:,.0f}".format(total_revenue), ha="center", fontsize=28, fontweight="bold", color="#6A994E")
-    ax2.text(0.5, 0.05, "2010-2011年度", ha="center", fontsize=11, color="#888")
+    ax = panel(1, 0, "月度金额（万，末月截至 " + dates.max().strftime("%m.%d") + "）")
+    monthly = df.groupby(dates.dt.to_period("M"))["TotalPrice"].sum()/10000
+    x = np.arange(len(monthly))
+    ax.plot(x, monthly.values, marker="o", markersize=5, color=teal, linewidth=2)
+    ax.fill_between(x, monthly.values, color=teal, alpha=.1)
+    ax.set_xticks(x[::2], [m.strftime("%y-%m") for m in monthly.index[::2]])
+    ax.set_ylim(bottom=0)
+    ax.grid(axis="y", alpha=.45)
 
-    # 卡片3: 客单价
-    ax3 = fig.add_subplot(gs[0, 2])
-    ax3.axis("off")
-    ax3.text(0.5, 0.7, "客单价", ha="center", fontsize=13, color="#555")
-    ax3.text(0.5, 0.3, "{:.2f}".format(avg_order_value), ha="center", fontsize=28, fontweight="bold", color="#F18F01")
-    ax3.text(0.5, 0.05, "平均每单", ha="center", fontsize=11, color="#888")
-
-    # 卡片4: 最大客群占比
-    ax4 = fig.add_subplot(gs[0, 3])
-    ax4.axis("off")
-    ax4.text(0.5, 0.7, "最大客群", ha="center", fontsize=13, color="#555")
-    ax4.text(0.5, 0.3, "{:.1f}%".format(top_pct), ha="center", fontsize=28, fontweight="bold", color="#C73E1D")
-    ax4.text(0.5, 0.05, "{}".format(top_segment), ha="center", fontsize=11, color="#888")
-
-    # 迷你饼图
-    ax5 = fig.add_subplot(gs[0, 4:6])
-    segments = [s for s in SEGMENT_ORDER if s in rfm["Segment"].values]
-    seg_counts = rfm["Segment"].value_counts()[segments]
-    ax5.pie(
-        seg_counts.values, labels=seg_counts.index, autopct="%1.0f%%",
-        colors=[SEGMENT_COLORS[s] for s in seg_counts.index],
-        startangle=90, textprops={"fontsize": 10},
-    )
-    ax5.set_title("客户分层占比", fontsize=14, fontweight="bold")
-
-    # 月度趋势
-    ax6 = fig.add_subplot(gs[1, 0:2])
-    monthly = df.groupby(df["InvoiceDate"].dt.to_period("M"))["TotalPrice"].sum()
-    ax6.plot(range(len(monthly)), monthly.values, color="#2E86AB", linewidth=2, marker="o", markersize=4)
-    ax6.fill_between(range(len(monthly)), monthly.values, alpha=0.15, color="#2E86AB")
-    ax6.set_title("月度营收趋势", fontsize=14, fontweight="bold")
-    ax6.set_xticks([])
-    ax6.tick_params(labelsize=9)
-
-    # 各层平均 RFM（归一化）
-    ax7 = fig.add_subplot(gs[1, 2:4])
-    segment_rfm_avg = rfm.groupby("Segment")[["Recency", "Frequency", "Monetary"]].mean()
-    for i, col in enumerate(["Recency", "Frequency", "Monetary"]):
-        norm = (
-            segment_rfm_avg[col] - segment_rfm_avg[col].min()
-        ) / (segment_rfm_avg[col].max() - segment_rfm_avg[col].min() + 1)
-        ax7.barh(segment_rfm_avg.index, norm.values, color=COLOR_PALETTE[i % len(COLOR_PALETTE)], alpha=0.8, label=col)
-    ax7.set_title("各层平均RFM（归一化）", fontsize=14, fontweight="bold")
-    ax7.legend(fontsize=9)
-
-    # 热销产品 Top 10
-    ax8 = fig.add_subplot(gs[1, 4:6])
-    top_products = df.groupby("Description")["TotalPrice"].sum().nlargest(10)
-    ax8.barh(range(len(top_products)), top_products.values, color="#A23B72", alpha=0.8)
-    ax8.set_yticks(range(len(top_products)))
-    short_names = [name[:20] + ".." if len(name) > 20 else name for name in top_products.index]
-    ax8.set_yticklabels(short_names, fontsize=9)
-    ax8.set_xlabel("总营收", fontsize=11)
-    ax8.set_title("热销产品 Top 10", fontsize=14, fontweight="bold")
-    ax8.invert_yaxis()
-
-    ensure_output_dir()
-    path = os.path.join(OUTPUT_DIR, "08_dashboard.png")
-    fig.savefig(path, dpi=FIGURE_DPI, bbox_inches="tight")
-    plt.close(fig)
-    logger.info("[图] 已保存: figures/08_dashboard.png")
-
+    ax = panel(1, 1, "客群平均得分（1–4）")
+    scores = grouped[["R_Score","F_Score","M_Score"]].mean().reindex(amount.index)
+    for i, (name, color) in enumerate(zip(["R", "F", "M"], [teal, "#4982a6", accent])):
+        ax.bar(y + (i-1)*.23, scores[name+"_Score"], width=.21, color=color, label=name)
+    ax.set_ylim(0,4)
+    ax.set_xticks(y,amount.index)
+    ax.legend(loc="upper right", bbox_to_anchor=(1.0, 1.22), frameon=False, ncols=3)
+    fig.text(.06,.024,"R 最近消费   /   F 明细频次   /   M 累计金额                                     金额单位沿用输入数据", color="#4f6869",fontsize=10)
+    save_fig(fig, "08_dashboard.png")
     return fig
-
 
 # ====================================================================
 # 导出结果
@@ -421,6 +403,7 @@ def export_results(rfm, df):
 
     # 客户分层结果
     rfm_export = rfm[["Recency", "Frequency", "Monetary", "R_Score", "F_Score", "M_Score", "Segment"]].copy()
+    rfm_export["Monetary"] = rfm_export["Monetary"].round(10)
     rfm_export.insert(0, "客户ID", rfm_export.index)
     rfm_export.to_csv(os.path.join(OUTPUT_DIR, "rfm_segments.csv"), index=False, encoding="utf-8-sig")
     logger.info("[导出] 客户分层结果: %d 条", len(rfm_export))
@@ -435,7 +418,7 @@ def export_results(rfm, df):
         "客群": seg_revenue.index,
         "客户数": [segment_counts.get(s, 0) for s in seg_revenue.index],
         "占比(%)": ([segment_counts.get(s, 0) / total_customers * 100 for s in seg_revenue.index]),
-        "营收贡献": seg_revenue.values,
+        "营收贡献": seg_revenue.round(10).values,
         "营收占比(%)": (seg_revenue.values / total_revenue * 100).round(1),
     })
     insight_df["占比(%)"] = insight_df["占比(%)"].round(1)

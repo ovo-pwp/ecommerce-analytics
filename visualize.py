@@ -5,11 +5,12 @@
 基于 RFM 模型对交易数据中的客户进行价值分层，
 输出多维度可视化图表，用于客户汇报展示。
 
-数据源: Online Retail (UCL) - 2010年12月 ~ 2011年12月
+数据源: 自备 CSV 或 generate_sample_data.py 生成的合成样本
 
 用法
 ----
-    python visualize.py                     # 完整流程
+    python visualize.py                     # 默认 data/online_retail.csv
+    python visualize.py --data data/sample_retail.csv  # 合成样本
     python visualize.py --data data/foo.csv # 自定义数据路径
 """
 

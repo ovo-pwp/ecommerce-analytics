@@ -1,31 +1,32 @@
 # -*- coding: utf-8 -*-
-"""
-在线零售合成数据生成器
-======================
+"""生成固定种子的零售演示数据，单价与数量独立存放。"""
 
-生成与 UCL Online Retail 数据集特征匹配的样本数据。
-输出到 data/sample_retail.csv（不会覆盖真实数据）。
-
-特征匹配:
-- 54,191 条交易记录
-- 7% 缺失 CustomerID
-- 5% 退货（负数量）
-- 15% 批量购买
-- 14 个国家，UK 占 73%
-- 30 种真实产品（子集）
-"""
-
-import pandas as pd
-import numpy as np
 from datetime import datetime, timedelta
+from hashlib import sha256
+from pathlib import Path
 import random
 
-np.random.seed(42)
-random.seed(42)
+import numpy as np
+import pandas as pd
 
-n = 54191  # Match original dataset size
 
-# Product catalog (subset of real Online Retail products)
+# 原生成器以种子 42 导出的完整合成文件。只忽略 BOM 和平台换行差异。
+_LEGACY_SAMPLE = '8420eaabd72f83ea4830781a1c8f84cbf9b894413f8810b08245f36140002c3b'
+SAMPLE_PATH = Path(__file__).resolve().parent / 'data' / 'sample_retail.csv'
+
+
+def _normalized_csv(path):
+    return path.read_bytes().removeprefix(b'\xef\xbb\xbf').replace(b'\r\n', b'\n')
+
+
+def is_legacy_sample(path):
+    """仅验证原版合成文件，拒绝根据字段名、金额或数量推测数据来源。"""
+    path = Path(path)
+    if not path.is_file() or path.stat().st_size > 5_000_000:
+        return False
+    return sha256(_normalized_csv(path)).hexdigest() == _LEGACY_SAMPLE
+
+
 products = [
     ('SET/7 BABUSHKA NESTING BOXES', 'Children\'s toys', 5.95),
     ('KNIGHTS CREAM CERAMICAL LANTERN', 'Home', 3.39),
@@ -59,89 +60,105 @@ products = [
     ('WOODEN CUTTING BOARD VINTAGE', 'Kitchen', 4.95),
 ]
 
-# Time range: 2010-12-01 to 2011-12-09
-start_date = datetime(2010, 12, 1)
-end_date = datetime(2011, 12, 9, 12, 0, 0)
-total_minutes = int((end_date - start_date).total_seconds() / 60)
-date_offsets = np.random.randint(0, total_minutes, n)
-dates = [start_date + timedelta(minutes=int(off)) for off in date_offsets]
-dates.sort()
 
-# Customer IDs: original dataset uses 12336-16790 (4372 customers)
-customer_ids = np.arange(12336, 16791)
+def build_sample():
+    """保持历史商品目录、抽样顺序及随机数算法，且不影响调用者的全局状态。"""
+    n = 54_191
+    np_rng = np.random.RandomState(42)
+    rng = random.Random(42)
+    # Time range: 2010-12-01 to 2011-12-09
+    start_date = datetime(2010, 12, 1)
+    end_date = datetime(2011, 12, 9, 12, 0, 0)
+    total_minutes = int((end_date - start_date).total_seconds() / 60)
+    date_offsets = np_rng.randint(0, total_minutes, n)
+    dates = [start_date + timedelta(minutes=int(off)) for off in date_offsets]
+    dates.sort()
 
-# Countries with realistic distribution
-countries = ['United Kingdom', 'Germany', 'France', 'Netherlands',
-             'Australia', 'Belgium', 'Spain', 'EIRE', 'Norway',
-             'Sweden', 'Italy', 'Portugal', 'Switzerland', 'Japan']
-country_weights = [0.73, 0.07, 0.05, 0.03, 0.03, 0.02, 0.02, 0.02,
-                   0.01, 0.01, 0.01, 0.005, 0.005, 0.005]
+    # Synthetic customer pool
+    customer_ids = np.arange(12336, 16791)
 
-# Stock codes: realistic 5-digit codes from original dataset
-stock_codes_pool = [f'{np.random.randint(10000, 99999)}' for _ in range(len(products))]
+    # Countries with realistic distribution
+    countries = ['United Kingdom', 'Germany', 'France', 'Netherlands',
+                 'Australia', 'Belgium', 'Spain', 'EIRE', 'Norway',
+                 'Sweden', 'Italy', 'Portugal', 'Switzerland', 'Japan']
+    country_weights = [0.73, 0.07, 0.05, 0.03, 0.03, 0.02, 0.02, 0.02,
+                       0.01, 0.01, 0.01, 0.005, 0.005, 0.005]
 
-# Quantities: mostly positive, some negative (returns)
-quantities = []
-for _ in range(n):
-    r = random.random()
-    if r < 0.05:
-        quantities.append(-random.choice([1, 2, 3]))  # ~5% returns
-    elif r < 0.15:
-        quantities.append(random.choice([15, 20, 25, 50, 100]))  # bulk
+    # Stock codes: realistic 5-digit codes from original dataset
+    stock_codes_pool = [f'{np_rng.randint(10000, 99999)}' for _ in range(len(products))]
+
+    # Quantities: mostly positive, some negative (returns)
+    quantities = []
+    for _ in range(n):
+        r = rng.random()
+        if r < 0.05:
+            quantities.append(-rng.choice([1, 2, 3]))  # ~5% returns
+        elif r < 0.15:
+            quantities.append(rng.choice([15, 20, 25, 50, 100]))  # bulk
+        else:
+            quantities.append(rng.choice([1, 2, 3, 4, 5, 6, 8, 10, 12]))
+
+    records = []
+    inv_counter = 53649
+
+    for i in range(n):
+        # ~7% missing customer IDs
+        if rng.random() < 0.07:
+            cust_id = None
+        else:
+            cust_id = int(rng.choice(customer_ids))
+
+        prod_idx = np_rng.randint(0, len(products))
+        prod_name, _, unit_price = products[prod_idx]
+
+        qty = quantities[i]
+
+        # InvoiceNo: normal invoices are numeric, credits (returns) start with 'C'
+        if qty < 0:
+            inv_num = f'C{inv_counter:06d}'
+            inv_counter += 1
+        else:
+            inv_num = f'{inv_counter:06d}'
+            inv_counter += 1
+
+        country = str(rng.choices(countries, weights=country_weights, k=1)[0])
+
+        # Format invoice date like original
+        inv_date = dates[i].strftime('%m/%d/%Y %H:%M')
+
+        stock_code = stock_codes_pool[prod_idx]
+
+        records.append([inv_num, stock_code, prod_name, qty, inv_date, unit_price, cust_id, country])
+
+    return pd.DataFrame(records, columns=[
+        'InvoiceNo', 'StockCode', 'Description', 'Quantity',
+        'InvoiceDate', 'UnitPrice', 'CustomerID', 'Country'
+    ])
+
+
+def main():
+    frame = build_sample()
+    SAMPLE_PATH.parent.mkdir(parents=True, exist_ok=True)
+    if SAMPLE_PATH.is_symlink():
+        raise FileExistsError("样本输出路径不能是符号链接")
+    data = frame.to_csv(index=False, lineterminator='\n').encode('utf-8')
+    if SAMPLE_PATH.exists():
+        if is_legacy_sample(SAMPLE_PATH):
+            print("发现原版合成文件。分析时会自动修正单价，保留原文件。")
+            return
+        if SAMPLE_PATH.stat().st_size > 5_000_000 or _normalized_csv(SAMPLE_PATH) != data:
+            raise FileExistsError("样本路径已有其他数据，请另存原文件后再运行")
     else:
-        quantities.append(random.choice([1, 2, 3, 4, 5, 6, 8, 10, 12]))
+        with SAMPLE_PATH.open('xb') as output:
+            output.write(data)
 
-records = []
-inv_counter = 53649
+    dates = pd.to_datetime(frame['InvoiceDate'], format='%m/%d/%Y %H:%M')
+    valid = frame['CustomerID'].notna() & frame['Quantity'].gt(0) & frame['UnitPrice'].gt(0)
+    amounts = frame.loc[valid, 'UnitPrice'] * frame.loc[valid, 'Quantity']
+    print(f"样本文件 {SAMPLE_PATH}，共 {len(frame):,} 行")
+    print(f"日期范围 {dates.min()} 至 {dates.max()}")
+    print(f"有效明细 {valid.sum():,} 行，合计 {amounts.sum():,.2f}")
 
-for i in range(n):
-    # ~7% missing customer IDs (matches original)
-    if random.random() < 0.07:
-        cust_id = None
-    else:
-        cust_id = int(random.choice(customer_ids))
 
-    prod_idx = np.random.randint(0, len(products))
-    prod_name, prod_cat, unit_price = products[prod_idx]
-
-    qty = quantities[i]
-
-    # InvoiceNo: normal invoices are numeric, credits (returns) start with 'C'
-    if qty < 0:
-        inv_num = f'C{inv_counter:06d}'
-        inv_counter += 1
-    else:
-        inv_num = f'{inv_counter:06d}'
-        inv_counter += 1
-
-    price = round(unit_price * qty, 2)  # naturally negative for returns
-
-    country = str(random.choices(countries, weights=country_weights, k=1)[0])
-
-    # Format invoice date like original
-    inv_date = dates[i].strftime('%m/%d/%Y %H:%M')
-
-    stock_code = stock_codes_pool[prod_idx]
-
-    records.append([inv_num, stock_code, prod_name, qty, inv_date, price, cust_id, country])
-
-df = pd.DataFrame(records, columns=[
-    'InvoiceNo', 'StockCode', 'Description', 'Quantity',
-    'InvoiceDate', 'UnitPrice', 'CustomerID', 'Country'
-])
-
-# Save to a distinct filename so it doesn't overwrite real data
-output_path = r'data\sample_retail.csv'
-df.to_csv(output_path, index=False)
-
-print(f'Dataset saved: {len(df)} rows')
-print(f'Customers: {df.CustomerID.dropna().nunique()}')
-print(f'Date range: {df.InvoiceDate.min()} to {df.InvoiceDate.max()}')
-print(f'Countries: {df.Country.nunique()}')
-print(f'Missing CustomerIDs: {df.CustomerID.isna().sum()}')
-print(f'Negative quantities: {(df.Quantity < 0).sum()}')
-total_rev = df.loc[df['Quantity'] > 0, 'UnitPrice'].multiply(
-    df.loc[df['Quantity'] > 0, 'Quantity']
-).sum()
-print(f'Total revenue (positive qty): {total_rev:.2f}')
-print(f'\n注意: 此文件为 samples_retail.csv，不会覆盖真实数据文件。')
+if __name__ == '__main__':
+    main()

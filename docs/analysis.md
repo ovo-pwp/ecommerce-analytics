@@ -4,11 +4,11 @@
 
 ## 样本来自哪里
 
-当前展示的是固定种子 42 生成的合成样本。样本设计借鉴 Online Retail 的字段，仓库没有附带真实交易原表。独立复算生成器中的随机序列后，4,454 个客户的明细行数与金额均能对应[现有快照](../figures/rfm_segments.csv)。
+看板来自[固定种子 42 的合成交易](../generate_sample_data.py)，使用 2010 年 12 月 1 日至 2011 年 12 月 9 日的模拟明细。项目借鉴 Online Retail 的字段，不包含真实交易原表，也不指定金额币种。
 
-[质量报告](../figures/data_quality_report.md)记录了 54,191 行输入，其中 3,754 行缺少客户编号，2,695 行数量为负。两个集合有重叠，不能直接从总行数依次减去这两个数字。清洗后，客户级 `Frequency` 合计为 **47,938 行**。
+[质量报告](../figures/data_quality_report.md)共 54,191 行。3,754 行缺少客户编号，2,695 行属于退货，其中 196 行同时符合这两个条件。剔除无效行后还剩 **47,938 行、4,454 名客户**。每行金额只计算一次 `Quantity × UnitPrice`，合计 **1,538,663.45**，平均每行 **32.10**。不将明细均值直接称为客单价。
 
-> **金额限制**　[样本生成器](../generate_sample_data.py)将单价与数量相乘后写入 `UnitPrice`，[清洗器](../src/data_loader.py)又计算 `Quantity × UnitPrice`。因此快照中的金额近似按「商品单价 × 数量²」累计，大批量明细权重偏高。此处只展示已提交快照的分层结果，不指定货币，也不用于评估真实商家的表现。若要做业务分析，请使用准确的单位售价重新计算，M 分数和分层也可能变化。
+> **与旧快照的差异**　旧生成器将行金额写入单价列，分析时再次乘入数量，导致大批量明细的权重偏高。本次修复保留商品、日期、数量、客户抽样和评分规则，重新计算金额、M 分数与分组。旧版的 37.2% 等数字已被替换。新结果仅用于说明方法，不能推断真实商家的经营表现。
 
 ## 客户如何分组
 
@@ -19,13 +19,13 @@
 
 | 客群 | 首个匹配条件 | 人数 | 人数占比 | 金额占比 | 人均样本金额 |
 | --- | --- | ---: | ---: | ---: | ---: |
-| 高价值 | R ≥ 3，F ≥ 3，M ≥ 3 | 813 | 18.3% | 37.2% | 24,693.36 |
-| 发展 | R ≥ 3，F ≥ 2 | 1,019 | 22.9% | 12.3% | 6,489.64 |
-| 保持 | R ≤ 2，F ≥ 3，M ≥ 3 | 602 | 13.5% | 23.7% | 21,250.88 |
-| 挽留 | R ≤ 2，F ≤ 2，M ≤ 2 | 838 | 18.8% | 2.3% | 1,485.27 |
-| 一般 | 其余组合 | 1,182 | 26.5% | 24.5% | 11,183.25 |
+| 高价值 | R ≥ 3，F ≥ 3，M ≥ 3 | 933 | 20.9% | 32.1% | 530.12 |
+| 发展 | R ≥ 3，F ≥ 2 | 899 | 20.2% | 15.7% | 269.26 |
+| 保持 | R ≤ 2，F ≥ 3，M ≥ 3 | 649 | 14.6% | 21.6% | 511.26 |
+| 挽留 | R ≤ 2，F ≤ 2，M ≤ 2 | 942 | 21.1% | 10.1% | 165.53 |
+| 一般 | 其余组合 | 1,031 | 23.1% | 20.4% | 304.81 |
 
-高价值组的人均样本金额约为挽留组的 **16.63 倍**。一般组中有 226 人的 R 得分不超过 2、M 得分为 4，值得另看其消费频次。由于生成器的金额限制，这只能提出后续分析问题，不能作为营销效果的证据。
+高价值组的人均金额约为挽留组的 **3.20 倍**。一般组中有 146 人的 R 得分不超过 2、M 得分为 4，值得单独观察。完整自然月中，2011 年 7 月的金额最高，为 137,599.42。2011 年 12 月仅有前 9 天的数据，不能与完整月份直接比较。
 
 [rfm.py](../src/rfm.py) 另提供按总分划分四类的 `assign_segment` 接口。它不参与上述五分类输出。调整 `--n-bins` 也不会动态改写五分类阈值，复现时请保留默认四档。
 
@@ -52,7 +52,7 @@ for key in ("高价值", "发展", "保持", "挽留", "一般"):
           f"{amount/total:.1%}", round(amount/len(group), 2))
 ```
 
-预期首行是 `4454 47938 53944931.07`。百分比按组分别四舍五入。
+预期首行是 `4454 47938 1538663.45`。百分比按组分别四舍五入。
 
 ## 两种 Python 接口
 
@@ -72,19 +72,17 @@ for key in ("高价值", "发展", "保持", "挽留", "一般"):
 ```bash
 python -m pip install -r requirements.txt
 python -m pytest -q
-python -c "from pathlib import Path; Path('data').mkdir(exist_ok=True)"
 python generate_sample_data.py
-```
-
-生成器输出路径写成了 Windows 风格的 `data\sample_retail.csv`。下面的命令会识别正斜杠和字面反斜杠两种文件名，适用于 Windows、Linux 与 macOS。
-
-```bash
-python -c "from pathlib import Path; p=Path('data'+chr(92)+'sample_retail.csv'); q=Path('data/sample_retail.csv'); p.replace(q) if p.exists() and p!=q and not q.exists() else None"
 python visualize.py --data data/sample_retail.csv
+python export_dashboard_data.py --refresh-page
 ```
+
+生成器会在脚本所在目录下自动创建 `data/`，使用跨平台路径写入 `sample_retail.csv`。遇到同名但内容不同的文件时不会覆盖。若已有旧版样本，[清洗器](../src/data_loader.py)仅在整个 CSV 与原版种子 42 文件的校验值一致时，才会在内存恢复单位售价。原始文件保持不变。其他数据不会按列名或金额模式猜测纠正。
+
+如果旧版脚本在 Linux 或 macOS 下生成了文件名中带反斜杠的 CSV，可以保留它并执行上面的新生成命令。若旧版文件被手工修改或重新导出过，建议先备份到独立目录，然后重新生成。
 
 如果换用自己的 CSV，请提供 `InvoiceNo`、`InvoiceDate`、`CustomerID`、`Quantity`、`UnitPrice`、`Country` 等列。日期格式为 `%m/%d/%Y %H:%M`。直接运行 `python visualize.py` 默认寻找 `data/online_retail.csv`，该文件不随仓库提供。
 
 - 八幅图包含[人数分布](../figures/01_segment_distribution.png)、[金额贡献](../figures/02_revenue_contribution.png)、[月度趋势](../figures/03_monthly_trend.png)、[散点图](../figures/04_rfm_scatter.png)、[雷达图](../figures/05_radar_charts.png)、[金额分布](../figures/06_monetary_analysis.png)、[国家排名](../figures/07_country_ranking.png)与[综合看板](../figures/08_dashboard.png)。月度频次按明细行统计，国家排名按样本金额统计。
-- `python export_dashboard_data.py` 可另外生成 `figures/dashboard_data.json`，但旧脚本在缺少默认原始表时会填入预设总额和客单价。交互页不读取该 JSON。更换数据或重新运行 Python 后，已发布的 HTML 快照不会自动变化。
-- 刷新看板快照时，请只保留每组客户数、金额分、间隔天数之和、明细行总数、三项评分合计及 16 个矩阵计数。矩阵先按 R 从 4 到 1 排行，再按 F 从 1 到 4 排列。核对标题、注释和提示文字后再发布。
+- `python export_dashboard_data.py` 直接用客户级 CSV 汇总并生成本地 `figures/dashboard_data.json`，不依赖原表或硬编码金额。看板打开时不联网拉取 JSON。
+- 加上 `--refresh-page` 会重新生成标准合成样本核对客户级结果。全部记录一致后才更新 `index.html` 内的匿名聚合数据和数字提示，避免将自备数据误写进公开看板。矩阵按 R 从 4 到 1 排行、按 F 从 1 到 4 排列。

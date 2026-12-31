@@ -8,11 +8,13 @@
 """
 
 import logging
+import numpy as np
 import os
 import pandas as pd
 from datetime import timedelta
 
 from .config import DATA_DIR, FONT_FAMILY
+from generate_sample_data import is_legacy_sample
 import matplotlib
 import matplotlib.pyplot as plt
 import seaborn as sns
@@ -65,7 +67,7 @@ def generate_quality_report(df, output_path=None):
         "",
         "## 数值列统计",
     ])
-    num_cols = df.select_dtypes(include=[np.number if hasattr(np, 'number') else 'number']).columns
+    num_cols = df.select_dtypes(include=[np.number]).columns
     if len(num_cols) > 0:
         stats = df[num_cols].describe()
         lines.append(stats.to_string())
@@ -99,9 +101,6 @@ def generate_quality_report(df, output_path=None):
         logger.info("数据质量报告已保存: %s", output_path)
 
 
-import numpy as np
-
-
 def load_and_clean(data_path=None, quality_report_path=None):
     """
     加载并清洗交易数据。
@@ -133,6 +132,11 @@ def load_and_clean(data_path=None, quality_report_path=None):
         raise
 
     logger.info("原始数据: %d 条记录", len(df))
+
+    # 旧示例把行金额写成单价。只有原始合成样本完整匹配时才在内存中换算。
+    if isinstance(data_path, (str, os.PathLike)) and len(df) == 54_191 and is_legacy_sample(data_path):
+        df["UnitPrice"] = df["UnitPrice"].div(df["Quantity"]).round(2)
+        logger.info("识别到原版合成数据，已在内存中恢复单位售价")
 
     # 生成数据质量报告
     if quality_report_path is None:

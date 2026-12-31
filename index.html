@@ -102,17 +102,17 @@ footer{flex-wrap:wrap;font-size:13px;color:var(--muted);padding-block:16px 35px}
     <div class="head"><div>
       <span class="badge">合成样本 · 2010.12 — 2011.12</span>
       <h1>电商客户价值分层</h1>
-      <p>高价值客群占全部客户的 <strong>18.3%</strong>，贡献了样本金额的 <strong>37.2%</strong>。</p>
+      <p>高价值客群占全部客户的 <strong id="high-count">20.9%</strong>，贡献了样本金额的 <strong id="high-amount">32.1%</strong>。</p>
     </div></div>
     <div class="metrics">
-      <div><small>客户数</small><b>4,454</b></div>
-      <div><small>有效明细行</small><b>47,938</b></div>
-      <div><small>样本金额（万）</small><b>5,394.49</b></div>
+      <div><small>客户数</small><b id="all-count">4,454</b></div>
+      <div><small>有效明细行</small><b id="all-lines">47,938</b></div>
+      <div><small>样本金额（万）</small><b id="all-amount">153.87</b></div>
     </div>
   </div>
 </header>
 <main class="wrap">
-  <p class="note">本页使用仓库内的合成样本快照。生成与清洗过程重复乘入了数量，金额仅用于展示分层方法，不能据此推断真实销售额。<a href="https://github.com/ovo-pwp/ecommerce-analytics/blob/main/docs/analysis.md">查看计算口径 ↗</a></p>
+  <p class="note">本页为合成样本快照。每行金额按数量乘单位售价计算，剔除退货、异常单价和缺失客户编号的明细，不指定币种。<a href="https://github.com/ovo-pwp/ecommerce-analytics/blob/main/docs/analysis.md">查看计算口径 ↗</a></p>
   <noscript>互动图表需要启用 JavaScript，也可直接查看<a href="figures/segment_insights.csv">客群汇总表</a>。</noscript>
   <div class="grid">
     <section class="panel">
@@ -163,11 +163,12 @@ footer{flex-wrap:wrap;font-size:13px;color:var(--muted);padding-block:16px 35px}
 </main>
 <script>
 // Static aggregates for the checked-in snapshot. No row-level identifiers are embedded.
-const groups = [{"name":"高价值","n":813,"cents":2007569873,"days":8513,"lines":11338,"scores":[2865,2920,2855],"cells":[0,0,171,255,0,0,161,226,0,0,0,0,0,0,0,0]},{"name":"一般","n":1182,"cents":1321860518,"days":49417,"lines":10661,"scores":[2585,2194,2944],"cells":[194,0,0,0,201,0,0,0,78,147,119,75,135,103,91,39]},{"name":"保持","n":602,"cents":1279303271,"days":30250,"lines":8101,"scores":[949,2120,2097],"cells":[0,0,0,0,0,0,0,0,0,0,151,196,0,0,137,118]},{"name":"发展","n":1019,"cents":661293849,"days":11250,"lines":11417,"scores":[3551,2731,2091],"cells":[0,259,126,109,0,272,157,96,0,0,0,0,0,0,0,0]},{"name":"挽留","n":838,"cents":124465596,"days":57746,"lines":6421,"scores":[1185,1170,1148],"cells":[0,0,0,0,0,0,0,0,190,157,0,0,316,175,0,0]}];
+const groups = [{"name":"高价值","n":933,"cents":49460445,"days":9941,"lines":13081,"scores":[3276,3371,3301],"cells":[0,0,177,300,0,0,184,272,0,0,0,0,0,0,0,0]},{"name":"保持","n":649,"cents":33180999,"days":32391,"lines":8803,"scores":[1030,2303,2280],"cells":[0,0,0,0,0,0,0,0,0,0,157,224,0,0,136,132]},{"name":"一般","n":1031,"cents":31425631,"days":40098,"lines":9251,"scores":[2365,1888,2399],"cells":[194,0,0,0,201,0,0,0,56,134,113,47,72,97,92,25]},{"name":"发展","n":899,"cents":24206155,"days":9822,"lines":9674,"scores":[3140,2280,1861],"cells":[0,259,120,64,0,272,134,50,0,0,0,0,0,0,0,0]},{"name":"挽留","n":942,"cents":15593115,"days":64924,"lines":7129,"scores":[1324,1293,1294],"cells":[0,0,0,0,0,0,0,0,212,170,0,0,379,181,0,0]}];
+const generalCount = 146;
 const notes = {
   '高价值':'高价值客户三个维度的得分均至少为 3。可针对这组客户测试复购提醒，并设置对照组。',
   '保持':'频次与金额得分较高，但距上次消费较久。可检验不同召回时机的效果。',
-  '一般':'这一组包含多种组合。226 人的 R 得分不高于 2 且 M 为 4，可以单独分析。',
+  '一般':'这一组包含多种组合。'+generalCount+' 人的 R 得分不高于 2 且 M 为 4，可以单独分析。',
   '发展':'最近消费较近，可按历史购买明细进一步观察复购行为。',
   '挽留':'三项得分均不高于 2。可小规模测试低成本触达，并跟踪新增复购。'
 };
