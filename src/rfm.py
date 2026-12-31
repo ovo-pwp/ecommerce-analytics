@@ -94,7 +94,7 @@ def assign_segment(scored_df, n_bins=4, user_col="user_id"):
         df["total_score"] >= max_score * 1 / 2,
         df["total_score"] >= max_score * 1 / 3,
     ]
-    choices = ["高价值客户", "发展客户", "保持客户", "挽留客户"]
+    choices = ["高价值客户", "发展客户", "保持客户"]
 
     df["segment"] = np.select(conditions, choices, default="挽留客户")
     return df

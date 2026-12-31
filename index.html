@@ -1,345 +1,244 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="zh-CN">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>电商用户价值分层分析 — RFM 模型</title>
-  <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
-  <style>
-    :root { --primary: #2E86AB; --accent: #F18F01; --green: #6A994E; --red: #C73E1D; --purple: #A23B72; --bg: #f0f2f5; --card: #ffffff; --text: #1a1a2e; --text-light: #666; --shadow: 0 2px 8px rgba(0,0,0,0.06); }
-    * { margin: 0; padding: 0; box-sizing: border-box; }
-    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; background: var(--bg); color: var(--text); line-height: 1.6; }
-    .container { max-width: 1200px; margin: 0 auto; padding: 0 24px; }
-    .hero { background: linear-gradient(135deg, #2E86AB 0%, #1a5f7a 50%, #A23B72 100%); color: #fff; padding: 44px 0 32px; text-align: center; }
-    .hero h1 { font-size: 1.8em; font-weight: 700; margin-bottom: 4px; }
-    .hero p { opacity: 0.85; font-size: 0.9em; }
-    .kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-top: -22px; position: relative; z-index: 1; }
-    .kpi-card { background: var(--card); border-radius: 12px; padding: 20px 16px; text-align: center; box-shadow: var(--shadow); }
-    .kpi-card .val { font-size: 1.6em; font-weight: 700; }
-    .kpi-card .lbl { font-size: 0.82em; color: var(--text-light); margin-top: 2px; }
-    .kpi-card:nth-child(1) .val { color: var(--primary); }
-    .kpi-card:nth-child(2) .val { color: var(--green); }
-    .kpi-card:nth-child(3) .val { color: var(--accent); }
-    .kpi-card:nth-child(4) .val { color: var(--red); }
-    .section { padding: 32px 0 8px; }
-    .section h2 { font-size: 1.2em; font-weight: 700; margin-bottom: 16px; padding-left: 12px; border-left: 4px solid var(--primary); }
-    .charts-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; }
-    .chart-card { background: var(--card); border-radius: 14px; box-shadow: var(--shadow); padding: 14px 14px 10px; }
-    .chart-card.full { grid-column: 1 / -1; }
-    .chart-card .chart-wrap { position: relative; height: 360px; }
-    .chart-card .chart-wrap.half { height: 300px; }
-    .chart-card .info { margin-top: 4px; font-size: 0.82em; color: var(--text-light); text-align: center; }
-    .table-wrap { background: var(--card); border-radius: 12px; box-shadow: var(--shadow); overflow-x: auto; }
-    table { width: 100%; border-collapse: collapse; min-width: 520px; }
-    th { background: #f0f4f8; padding: 12px 16px; text-align: left; font-weight: 600; font-size: 0.88em; color: var(--text-light); }
-    td { padding: 12px 16px; border-bottom: 1px solid #e8eaed; font-size: 0.95em; }
-    tr:last-child td { border-bottom: none; } tr:hover td { background: #fafbfd; }
-    .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
-    .insight-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 20px; }
-    .insight-card { background: var(--card); border-radius: 12px; padding: 18px; box-shadow: var(--shadow); border-top: 3px solid var(--primary); }
-    .insight-card:nth-child(2) { border-top-color: var(--accent); }
-    .insight-card:nth-child(3) { border-top-color: var(--green); }
-    .insight-card:nth-child(4) { border-top-color: var(--red); }
-    .insight-card:nth-child(5) { border-top-color: var(--purple); }
-    .insight-card:nth-child(6) { border-top-color: var(--primary); }
-    .insight-card h3 { font-size: 0.95em; margin-bottom: 8px; }
-    .insight-card ul { list-style: none; padding: 0; }
-    .insight-card li { font-size: 0.85em; padding: 4px 0; border-bottom: 1px dashed #e8eaed; color: var(--text-light); }
-    .insight-card li:last-child { border-bottom: none; }
-    .insight-card li::before { content: "→ "; color: var(--primary); font-weight: 600; }
-    .footer { text-align: center; padding: 28px 0; color: var(--text-light); font-size: 0.82em; border-top: 1px solid #e8eaed; margin-top: 20px; }
-    .footer a { color: var(--primary); text-decoration: none; }
-    @media (max-width: 800px) { .charts-grid,.insight-grid { grid-template-columns: 1fr; } .kpi-row { grid-template-columns: repeat(2, 1fr); } }
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0c363c">
+<title>电商客户价值分层 · RFM 分析看板</title>
+  <meta name="description" content="电商客户价值分层 · 用 RFM 模型分析 4,454 名模拟客户，对比五类客群的规模、金额贡献与消费特征。包含交互看板和可复核的分层结果。">
+  <link rel="icon" href="docs/brand/illustration.svg">
+  <link rel="canonical" href="https://ovo-pwp.github.io/ecommerce-analytics/">
+  <meta property="og:title" content="电商客户价值分层 · RFM 分析看板">
+  <meta property="og:description" content="电商客户价值分层 · 用 RFM 模型分析 4,454 名模拟客户，对比五类客群的规模、金额贡献与消费特征。包含交互看板和可复核的分层结果。">
+  <meta property="og:image" content="https://ovo-pwp.github.io/ecommerce-analytics/docs/brand/social.jpg">
+  <meta property="og:url" content="https://ovo-pwp.github.io/ecommerce-analytics/">
+  <meta property="og:type" content="website">
+  <meta name="twitter:card" content="summary_large_image">
+<style>
+:root{--ink:#12383d;--muted:#546f73;--line:#d9e5df;--paper:#f5f5ef;--green:#056e6a;--coral:#ed925a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.6 "Segoe UI",system-ui,"Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+a{color:var(--green);text-underline-offset:4px}
+a:hover{text-decoration-thickness:2px}
+button{font:inherit;cursor:pointer;background:none;border:0;color:inherit}
+:focus-visible{outline:3px solid #d87836;outline-offset:3px}
+.wrap{max-width:1260px;padding-inline:clamp(16px,4vw,48px);margin:auto}
+header{background:linear-gradient(115deg,#092f36,#0b4850);color:#fffef2}
+nav,.head,.switch,.summary,footer,.chart-title,.legend,.score{display:flex;align-items:center;justify-content:space-between;gap:12px}
+nav{min-height:70px;border-bottom:1px solid #93e2dd35}
+.brand{font:700 12px/1.25 system-ui;letter-spacing:.15em;color:#a8e0db;display:flex;gap:11px;align-items:center}
+.logo{display:flex;height:24px;gap:3px;align-items:end}
+.logo i{height:50%;background:#65c9b9;border-radius:2px 2px 0 0;width:5px}
+.logo i:nth-child(2){height:75%;background:#a3e5de}.logo i:last-child{height:100%;background:#f4ad74}
+nav a{font-size:14px;color:#fffef2;text-decoration:none}
+nav a:hover{text-decoration:underline}
+.head{padding-block:clamp(30px,4.2vw,54px) 32px;align-items:stretch;gap:48px}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(31px,3.5vw,46px);line-height:1.26;letter-spacing:.03em}
+.head p{font-size:clamp(16px,1.5vw,19px);color:#d2eae6;margin-top:13px}
+.head strong{color:#ffc48e;font-weight:650}
+.badge{font-size:13px;letter-spacing:.05em;display:inline-block;border:1px solid #aadbd65c;border-radius:5px;padding:3px 10px;margin-bottom:16px;color:#c7e9e4}
+.metrics{display:grid;grid-template-columns:repeat(3,1fr);padding:19px 0 26px;border-top:1px solid #93e2dd35}
+.metrics div{padding-inline:clamp(15px,3vw,37px);border-left:1px solid #93e2dd35}
+.metrics div:first-child{padding-left:0;border:0}
+.metrics small{display:block;color:#b8dbd8;font-size:14px}
+.metrics b{display:block;font:600 clamp(23px,2.5vw,34px)/1.36 "Segoe UI",system-ui}
+.note{font-size:13px;color:#435e61;padding-block:17px}
+main{padding-bottom:24px}
+.grid{display:grid;grid-template-columns:1.22fr 1fr;gap:18px}
+.panel{background:#fffefa;border:1px solid var(--line);border-radius:18px;padding:clamp(18px,2.3vw,30px);min-width:0}
+h2{font-size:21px;font-weight:650;letter-spacing:.01em}
+.sub{color:var(--muted);font-size:13px;margin-top:5px}
+.switch{padding:4px;gap:2px;background:#eaf0ec;border-radius:9px;justify-content:start}
+.switch button{font-size:13px;padding:7px 12px;white-space:nowrap;border-radius:7px;color:#406064}
+.switch [aria-pressed=true]{background:#fff;box-shadow:0 1px 4px #0b34361a;color:#105859;font-weight:650}
+#ranking{display:grid;gap:5px;margin:19px -9px 0}
+.row{display:grid;grid-template-columns:55px 1fr 82px;align-items:center;gap:12px;width:100%;padding:13px 10px;text-align:left;border-radius:8px}
+.row strong{text-align:right;font-size:15px}
+.row:hover,.row[aria-pressed=true]{background:#eff5ef}
+.row[aria-pressed=true] .bar{background:var(--coral)}
+.rail{background:#e6efeb;border-radius:3px;display:block;height:13px}
+.bar{height:100%;background:#138782;border-radius:3px;display:block}
+#profile{background:#fafffc}
+#profile h2{display:flex;align-items:center;gap:10px}
+#profile h2::before{content:"";height:20px;width:5px;background:var(--coral);border-radius:4px}
+.summary{justify-content:start;gap:24px;margin:18px 0 21px}
+.ring{height:126px;width:126px;flex:none;display:grid;place-items:center;border-radius:50%;background:conic-gradient(#0f837e var(--angle),#e3efe9 0)}
+.ring>div{height:99px;width:99px;display:grid;place-content:center;background:#fafffc;text-align:center;border-radius:50%}
+.ring b{font-size:22px}
+.ring small,.pairs small{color:var(--muted);display:block;font-size:12px}
+.pairs b{font-size:18px;display:block}
+.pairs b+small{margin-top:8px}
+.score{display:grid;grid-template-columns:116px 1fr 70px;gap:9px;margin-top:9px;font-size:13px}
+.score span:last-child{text-align:right;color:var(--muted)}
+.score .rail{height:8px}.score .bar{background:#478b9f}
+#tip{padding-top:16px;margin-top:18px;border-top:1px solid var(--line);font-size:14px}
+.heat{margin-top:18px;display:grid;grid-template-columns:.85fr 1.2fr;gap:36px;align-items:center}
+.heat p{margin-top:14px;color:var(--muted);font-size:14px}
+#scope{margin-top:22px;min-width:155px;max-width:100%;font:inherit;color:var(--ink);padding:7px;border-radius:7px;border:1px solid #a2b9b1;background:white}
+#matrix{display:grid;grid-template-columns:34px repeat(4,1fr);gap:5px;text-align:center;align-items:center}
+#matrix b{font-size:12px;color:var(--muted)}
+#matrix span{font-weight:600;padding:11px 0;line-height:1.35;border-radius:6px}
+.table-panel{margin-top:18px}
+.scroll{overflow-x:auto;margin-top:14px}
+table{white-space:nowrap;width:100%;text-align:right;border-collapse:collapse;font-size:14px}
+th,td{padding:13px 15px;border-bottom:1px solid var(--line)}
+tr>:first-child{text-align:left}
+th{color:var(--muted);font-weight:500}tbody th{font-weight:650;color:var(--ink)}
+tr.selected{background:#eff5ef}
+footer{flex-wrap:wrap;font-size:13px;color:var(--muted);padding-block:16px 35px}footer div{display:flex;gap:16px;flex-wrap:wrap}
+@media(max-width:990px){.chart-title{align-items:start;flex-direction:column;gap:10px}.switch button{padding:7px 9px}}
+@media(max-width:780px){.grid,.heat{grid-template-columns:1fr;gap:14px}.metrics div{padding-left:12px;padding-right:6px}.metrics b{font-size:clamp(17px,4.3vw,25px)}.metrics small{font-size:12px}.metrics{grid-template-columns:.9fr 1fr 1.24fr}.row{padding:10px 9px}.score{grid-template-columns:103px 1fr 65px}.heat p{margin-top:7px}#scope{margin-top:12px}.summary{gap:21px}.brand{font-size:10px}nav{min-height:57px}.head{padding-block:27px}.badge{margin-bottom:10px}.note{font-size:12px}.switch{max-width:100%;flex-wrap:wrap}.chart-title{flex-direction:row;flex-wrap:wrap}.pairs b{font-size:17px}}
+@media(max-width:380px){.wrap{padding-inline:12px}.ring{width:102px;height:102px}.ring>div{width:80px;height:80px}.ring b{font-size:19px}.metrics div{padding-left:8px}.metrics b{font-size:16px}.metrics small{font-size:11px}.brand{letter-spacing:.06em}.switch button{padding-inline:6px}}
+</style>
 </head>
 <body>
-
-<div class="hero">
-  <div class="container">
-    <h1>电商用户价值分层分析</h1>
-    <p>基于 RFM 模型对 54,191 条交易中 4,454 名客户进行五层价值分群 · ECharts 可视化</p>
-  </div>
-</div>
-
-<div class="container">
-  <!-- KPI -->
-  <div class="kpi-row">
-    <div class="kpi-card"><div class="val" id="kpi-customers">—</div><div class="lbl">活跃客户</div></div>
-    <div class="kpi-card"><div class="val" id="kpi-revenue">—</div><div class="lbl">总营收</div></div>
-    <div class="kpi-card"><div class="val" id="kpi-avg-order">—</div><div class="lbl">客单价</div></div>
-    <div class="kpi-card"><div class="val" id="kpi-recency">—</div><div class="lbl">平均距上次消费</div></div>
-  </div>
-
-  <!-- 图1+2: 客群分层 -->
-  <div class="section">
-    <h2>客群分层总览</h2>
-    <div class="charts-grid">
-      <div class="chart-card">
-        <div class="chart-wrap" id="chart-pie"></div>
-        <div class="info">图1 · 五类客群人数占比 | 高价值仅 15.9%，但贡献 32.4% 营收</div>
-      </div>
-      <div class="chart-card">
-        <div class="chart-wrap" id="chart-stacked"></div>
-        <div class="info">图2 · 客户占比 vs 营收占比对比 | 高价值客户少但营收占比极高，挽留客群相反</div>
-      </div>
+<header>
+  <div class="wrap">
+    <nav aria-label="项目链接">
+      <div class="brand"><span class="logo" aria-hidden="true"><i></i><i></i><i></i></span>RETAIL / RFM</div>
+      <a href="https://github.com/ovo-pwp/ecommerce-analytics">GitHub 仓库 ↗</a>
+    </nav>
+    <div class="head"><div>
+      <span class="badge">合成样本 · 2010.12 — 2011.12</span>
+      <h1>电商客户价值分层</h1>
+      <p>高价值客群占全部客户的 <strong>18.3%</strong>，贡献了样本金额的 <strong>37.2%</strong>。</p>
+    </div></div>
+    <div class="metrics">
+      <div><small>客户数</small><b>4,454</b></div>
+      <div><small>有效明细行</small><b>47,938</b></div>
+      <div><small>样本金额（万）</small><b>5,394.49</b></div>
     </div>
   </div>
-
-  <!-- 表格 -->
-  <div class="section">
-    <h2>客群分层明细</h2>
-    <div class="table-wrap">
+</header>
+<main class="wrap">
+  <p class="note">本页使用仓库内的合成样本快照。生成与清洗过程重复乘入了数量，金额仅用于展示分层方法，不能据此推断真实销售额。<a href="https://github.com/ovo-pwp/ecommerce-analytics/blob/main/docs/analysis.md">查看计算口径 ↗</a></p>
+  <noscript>互动图表需要启用 JavaScript，也可直接查看<a href="figures/segment_insights.csv">客群汇总表</a>。</noscript>
+  <div class="grid">
+    <section class="panel">
+      <div class="chart-title">
+        <h2>客群对比</h2>
+        <div class="switch" role="group" aria-label="比较指标">
+          <button type="button" data-field="amount" aria-pressed="true">金额占比</button>
+          <button type="button" data-field="customers" aria-pressed="false">人数占比</button>
+          <button type="button" data-field="average" aria-pressed="false">人均金额</button>
+        </div>
+      </div>
+      <p class="sub">点击客群查看画像。条形以当前指标最大值为满格。</p>
+      <div id="ranking"></div>
+    </section>
+    <section class="panel" id="profile" aria-live="polite">
+      <h2 id="group"></h2>
+      <div class="summary">
+        <div class="ring" id="ring"><div><b id="share"></b><small>客户占比</small></div></div>
+        <div class="pairs"><small>客户数</small><b id="count"></b><small>人均金额</small><b id="average"></b></div>
+      </div>
+      <div id="scores"></div>
+      <p id="tip"></p>
+    </section>
+  </div>
+  <section class="panel heat">
+    <div>
+      <h2>最近消费与明细频次</h2>
+      <p>纵轴为最近消费得分 R，越高代表购买越近。横轴为明细频次得分 F，越高代表明细越多。每格显示客户数，颜色越深，人数越多。</p>
+      <select id="scope" aria-label="选择矩阵客群"><option value="-1">全部客群</option></select>
+      <p id="scope-summary" aria-live="polite"></p>
+    </div>
+    <div id="matrix" role="group" aria-label="客户人数矩阵"></div>
+  </section>
+  <section class="panel table-panel">
+    <h2>五类客户明细</h2>
+    <p class="sub">各列均从同一份客户级 CSV 汇总。人数和金额占比独立四舍五入。</p>
+    <div class="scroll" tabindex="0" role="region" aria-label="分层汇总表，可横向滚动">
       <table>
-        <thead><tr><th>客群</th><th>客户数</th><th>占比</th><th>营收贡献</th><th>营收占比</th><th>人均消费</th></tr></thead>
-        <tbody id="segment-table-body">
-          <tr><td colspan="6" style="text-align:center;color:#888;">加载中...</td></tr>
-        </tbody>
+        <thead><tr><th>客群</th><th>人数</th><th>人数占比</th><th>样本金额</th><th>金额占比</th><th>人均金额</th><th>平均间隔（天）</th><th>人均明细行</th></tr></thead>
+        <tbody id="tableRows"></tbody>
       </table>
     </div>
-  </div>
-
-  <!-- 图3+4: 特征 + 趋势 -->
-  <div class="section">
-    <h2>客群特征与时间趋势</h2>
-    <div class="charts-grid">
-      <div class="chart-card">
-        <div class="chart-wrap" id="chart-radar"></div>
-        <div class="info">图3 · 五维客群特征雷达图 | 距上次消费/消费频次/消费金额/活跃天数/客单价</div>
-      </div>
-      <div class="chart-card">
-        <div class="chart-wrap" id="chart-trend"></div>
-        <div class="info">图4 · 月度营收与订单量趋势 | 11月为年度营收峰值，1月为低谷</div>
-      </div>
-    </div>
-  </div>
-
-  <!-- 图5+6: 国家 + 人均 -->
-  <div class="section">
-    <h2>地理分布与消费分析</h2>
-    <div class="charts-grid">
-      <div class="chart-card">
-        <div class="chart-wrap" id="chart-country"></div>
-        <div class="info">图5 · Top 10 国家订单量占比 | UK 占比 91%，德国法国紧随其后</div>
-      </div>
-      <div class="chart-card">
-        <div class="chart-wrap" id="chart-percap"></div>
-        <div class="info">图6 · 各客群人均消费对比 | 高价值人均 ¥24,714，是挽留客户的 16 倍</div>
-      </div>
-    </div>
-  </div>
-
-  <!-- 图7: RFM散点 -->
-  <div class="section">
-    <h2>RFM 二维分布</h2>
-    <div class="charts-grid">
-      <div class="chart-card full">
-        <div class="chart-wrap half" id="chart-scatter"></div>
-        <div class="info">图7 · 消费金额 vs 距上次消费天数 | 高价值集中在近期+高消费区，挽留集中在远+低消费区</div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Insights -->
-  <div class="section">
-    <h2>业务洞察与精准营销策略</h2>
-    <div class="insight-grid">
-      <div class="insight-card"><h3>💎 高价值用户是核心资产</h3><ul><li>仅 15.9% 客户贡献 32.4% 营收</li><li>人均贡献 ¥24,714，是挽留客户的 16 倍</li><li>最高优先级运营对象</li></ul></div>
-      <div class="insight-card"><h3>⚠️ 一般客群需细分</h3><ul><li>占比 26.7% 但特征混杂</li><li>部分客户实为被误归类的优质客户</li><li>建议优化分层规则</li></ul></div>
-      <div class="insight-card"><h3>📉 挽留客群价值极低</h3><ul><li>20.8% 客户仅贡献 2.6% 营收</li><li>人均消费 ¥1,525，低于整体均值 86%</li><li>采用低成本自动化触达</li></ul></div>
-      <div class="insight-card"><h3>🏆 VIP 会员体系</h3><ul><li>黑金会员等级 + 专属身份标识</li><li>生日定制礼品 + 双倍积分</li><li>专属客服通道</li></ul></div>
-      <div class="insight-card"><h3>🎯 个性化推荐</h3><ul><li>基于购买历史推荐新品</li><li>每周精选清单推送</li><li>回归礼包召回保持客群</li></ul></div>
-      <div class="insight-card"><h3>⭐ 阶梯忠诚度计划</h3><ul><li>消费越高积分倍率越高</li><li>年度消费里程碑奖励</li><li>积分兑换限定款商品</li></ul></div>
-    </div>
-  </div>
-</div>
-
-<div class="footer">
-  <div class="container">
-    <p>基于 RFM 模型的电商用户价值分层分析 · 数据源：UCL Online Retail (2010-2011) · ECharts · <a href="https://github.com/ovo-pwp/ecommerce-analytics" target="_blank">GitHub ↱</a></p>
-  </div>
-</div>
-
+  </section>
+  <footer>
+    <span>数据取自 figures/rfm_segments.csv 聚合快照</span>
+    <div><a href="figures/segment_insights.csv">客群汇总 CSV</a><a href="figures/03_monthly_trend.png">月度趋势图</a><a href="figures/07_country_ranking.png">国家分布图</a></div>
+  </footer>
+</main>
 <script>
-const SEG_COLORS = { '高价值': '#2E86AB', '一般': '#A23B72', '保持': '#F18F01', '发展': '#6A994E', '挽留': '#C73E1D' };
-let segmentData = [];
+// Static aggregates for the checked-in snapshot. No row-level identifiers are embedded.
+const groups = [{"name":"高价值","n":813,"cents":2007569873,"days":8513,"lines":11338,"scores":[2865,2920,2855],"cells":[0,0,171,255,0,0,161,226,0,0,0,0,0,0,0,0]},{"name":"一般","n":1182,"cents":1321860518,"days":49417,"lines":10661,"scores":[2585,2194,2944],"cells":[194,0,0,0,201,0,0,0,78,147,119,75,135,103,91,39]},{"name":"保持","n":602,"cents":1279303271,"days":30250,"lines":8101,"scores":[949,2120,2097],"cells":[0,0,0,0,0,0,0,0,0,0,151,196,0,0,137,118]},{"name":"发展","n":1019,"cents":661293849,"days":11250,"lines":11417,"scores":[3551,2731,2091],"cells":[0,259,126,109,0,272,157,96,0,0,0,0,0,0,0,0]},{"name":"挽留","n":838,"cents":124465596,"days":57746,"lines":6421,"scores":[1185,1170,1148],"cells":[0,0,0,0,0,0,0,0,190,157,0,0,316,175,0,0]}];
+const notes = {
+  '高价值':'高价值客户三个维度的得分均至少为 3。可针对这组客户测试复购提醒，并设置对照组。',
+  '保持':'频次与金额得分较高，但距上次消费较久。可检验不同召回时机的效果。',
+  '一般':'这一组包含多种组合。226 人的 R 得分不高于 2 且 M 为 4，可以单独分析。',
+  '发展':'最近消费较近，可按历史购买明细进一步观察复购行为。',
+  '挽留':'三项得分均不高于 2。可小规模测试低成本触达，并跟踪新增复购。'
+};
+const $ = id => document.getElementById(id);
+const total = key => groups.reduce((sum,g)=>sum+g[key],0);
+const number = (n,k=0) => n.toLocaleString('zh-CN',{minimumFractionDigits:k,maximumFractionDigits:k});
+const pct = n => (100*n).toFixed(1)+'%';
+const metrics = {
+  amount:g=>g.cents/total('cents'),
+  customers:g=>g.n/total('n'),
+  average:g=>g.cents/100/g.n
+};
+const format = (field,v) => field==='average'?number(v,2):pct(v);
+const track = width => '<span class="rail"><span class="bar" style="width:'+width+'%"></span></span>';
+let field = 'amount', selected = 0;
 
-async function loadData() {
-  try {
-    const resp = await fetch('figures/dashboard_data.json');
-    const data = await resp.json();
-    segmentData = data.segments;
-    document.getElementById('kpi-customers').textContent = data.stats.total_customers.toLocaleString();
-    document.getElementById('kpi-revenue').textContent = (data.stats.total_revenue / 10000).toFixed(0) + ' 万';
-    document.getElementById('kpi-avg-order').textContent = data.stats.avg_order_value.toLocaleString();
-    document.getElementById('kpi-recency').textContent = data.stats.avg_recency + ' 天';
-  } catch(e) {
-    segmentData = [
-      { name: '高价值', count: 707, pct: 15.9, revenue: 17471770, revenue_pct: 32.4 },
-      { name: '一般', count: 1189, pct: 26.7, revenue: 15192352, revenue_pct: 28.2 },
-      { name: '保持', count: 481, pct: 10.8, revenue: 10321053, revenue_pct: 19.1 },
-      { name: '发展', count: 1149, pct: 25.8, revenue: 9537599, revenue_pct: 17.7 },
-      { name: '挽留', count: 928, pct: 20.8, revenue: 1415043, revenue_pct: 2.6 },
-    ];
-    document.getElementById('kpi-customers').textContent = '4,454';
-    document.getElementById('kpi-revenue').textContent = '5,394 万';
-    document.getElementById('kpi-avg-order').textContent = '1,125';
-    document.getElementById('kpi-recency').textContent = '35.3 天';
-  }
-  renderTable();
-  renderAllCharts();
+function ranking() {
+  const values=groups.map(metrics[field]);
+  const max=Math.max(...values);
+  $('ranking').innerHTML=groups.map((g,i)=>'<button type="button" class="row" data-index="'+i+'" aria-pressed="'+(selected===i)+'"><span>'+g.name+'</span>'+track(100*values[i]/max)+'<strong>'+format(field,values[i])+'</strong></button>').join('');
 }
-
-function renderTable() {
-  const tbody = document.getElementById('segment-table-body');
-  tbody.innerHTML = '';
-  segmentData.forEach(s => {
-    const perCap = (s.revenue / s.count).toFixed(0);
-    const revStr = s.revenue >= 10000 ? '¥' + (s.revenue / 10000).toFixed(0) + ' 万' : '¥' + s.revenue.toLocaleString();
-    const tr = document.createElement('tr');
-    tr.innerHTML = `<td><span class="dot" style="background:${SEG_COLORS[s.name]}"></span>${s.name}</td>
-      <td>${s.count.toLocaleString()}</td><td>${s.pct}%</td>
-      <td>${revStr}</td><td><strong>${s.revenue_pct}%</strong></td>
-      <td>¥${Number(perCap).toLocaleString()}</td>`;
-    tbody.appendChild(tr);
-  });
+function selectGroup(i) {
+  selected=i;
+  const g=groups[i];
+  $('group').textContent=g.name+'客群';
+  $('count').textContent=number(g.n)+' 人';
+  $('average').textContent=number(metrics.average(g),2);
+  $('share').textContent=pct(metrics.customers(g));
+  $('ring').style.setProperty('--angle',metrics.customers(g)*360+'deg');
+  $('scores').innerHTML=['R · 最近消费','F · 明细频次','M · 样本金额'].map((name,j)=>{
+    const score=g.scores[j]/g.n;
+    return '<div class="score"><span>'+name+'</span>'+track(score*25)+'<span>'+score.toFixed(2)+' / 4</span></div>';
+  }).join('');
+  $('tip').textContent=notes[g.name];
+  document.querySelectorAll('.row').forEach((r,n)=>r.setAttribute('aria-pressed',String(n===i)));
+  document.querySelectorAll('#tableRows tr').forEach((r,n)=>r.classList.toggle('selected',n===i));
 }
-
-function renderAllCharts() {
-  const names = segmentData.map(s => s.name);
-  const colors = names.map(n => SEG_COLORS[n]);
-
-  // 图1: 环形图（人数占比）
-  const c1 = echarts.init(document.getElementById('chart-pie'));
-  c1.setOption({
-    tooltip: { trigger: 'item', formatter: '{b}: {c} 人 ({d}%)' },
-    legend: { orient: 'vertical', left: 'left', textStyle: { fontSize: 11 } },
-    series: [{
-      type: 'pie', radius: ['35%', '65%'], center: ['55%', '50%'],
-      label: { fontSize: 11, formatter: '{b}\n{d}%' },
-      data: segmentData.map(s => ({ value: s.count, name: s.name, itemStyle: { color: SEG_COLORS[s.name] } }))
-    }]
+function heatmap() {
+  const index=Number($('scope').value);
+  const subset=index<0?groups:[groups[index]];
+  const cells=Array.from({length:16},(_,i)=>subset.reduce((s,g)=>s+g.cells[i],0));
+  const max=Math.max(...cells);
+  let markup='<b>R / F</b>'+[1,2,3,4].map(n=>'<b>F'+n+'</b>').join('');
+  cells.forEach((n,i)=>{
+    const r=4-Math.floor(i/4),f=1+i%4;
+    if(f===1)markup+='<b>R'+r+'</b>';
+    const opacity=(.05+.95*n/max).toFixed(3);
+    markup+='<span aria-label="R'+r+' F'+f+'，'+n+' 人" style="background:rgba(5,110,106,'+opacity+');color:'+(n/max>.65?'white':'#092e30')+'">'+number(n)+'</span>';
   });
-
-  // 图2: 分组柱状图（客户占比 vs 营收占比）
-  const c2 = echarts.init(document.getElementById('chart-stacked'));
-  c2.setOption({
-    tooltip: { trigger: 'axis', formatter: p => `${p[0].name}<br/>${p[0].marker} 客户占比: ${p[0].value}%<br/>${p[1].marker} 营收占比: ${p[1].value}%` },
-    legend: { data: ['客户占比(%)', '营收占比(%)'], bottom: 0, textStyle: { fontSize: 11 } },
-    grid: { left: 40, right: 20, bottom: 36, top: 16 },
-    xAxis: { type: 'category', data: names, axisLabel: { fontSize: 11 } },
-    yAxis: { type: 'value', name: '占比(%)', nameTextStyle: { fontSize: 11 }, axisLabel: { fontSize: 10, formatter: '{value}%' } },
-    series: [
-      { name: '客户占比(%)', type: 'bar', data: segmentData.map(s => s.pct), barWidth: 16, barGap: '20%', itemStyle: { color: params => SEG_COLORS[names[params.dataIndex]] + '88', borderRadius: [4,4,0,0] } },
-      { name: '营收占比(%)', type: 'bar', data: segmentData.map(s => s.revenue_pct), barWidth: 16, itemStyle: { color: params => SEG_COLORS[names[params.dataIndex]], borderRadius: [4,4,0,0] },
-        label: { show: true, position: 'top', fontSize: 10, formatter: '{c}%' }
-      }
-    ]
-  });
-
-  // 图3: 雷达图
-  const c3 = echarts.init(document.getElementById('chart-radar'));
-  c3.setOption({
-    tooltip: { trigger: 'item' },
-    legend: { bottom: 0, textStyle: { fontSize: 11 } },
-    radar: {
-      indicator: [
-        { name: '距上次消费（近）', max: 100 },
-        { name: '消费频次（高）', max: 100 },
-        { name: '消费金额（多）', max: 100 },
-        { name: '活跃天数（长）', max: 100 },
-        { name: '客单价（高）', max: 100 }
-      ],
-      center: ['50%', '45%'], radius: '60%',
-      axisName: { fontSize: 11, color: '#555' }
-    },
-    series: [{
-      type: 'radar',
-      data: [
-        { value: [95, 90, 92, 88, 95], name: '高价值', areaStyle: { color: 'rgba(46,134,171,0.2)' }, lineStyle: { color: '#2E86AB', width: 2 }, itemStyle: { color: '#2E86AB' } },
-        { value: [78, 70, 65, 72, 60], name: '发展', areaStyle: { color: 'rgba(106,153,78,0.2)' }, lineStyle: { color: '#6A994E', width: 2 }, itemStyle: { color: '#6A994E' } },
-        { value: [55, 75, 78, 65, 70], name: '保持', areaStyle: { color: 'rgba(241,143,1,0.2)' }, lineStyle: { color: '#F18F01', width: 2 }, itemStyle: { color: '#F18F01' } },
-        { value: [50, 45, 40, 38, 35], name: '一般', areaStyle: { color: 'rgba(162,59,114,0.2)' }, lineStyle: { color: '#A23B72', width: 2 }, itemStyle: { color: '#A23B72' } },
-        { value: [20, 25, 18, 22, 15], name: '挽留', areaStyle: { color: 'rgba(199,62,29,0.2)' }, lineStyle: { color: '#C73E1D', width: 2 }, itemStyle: { color: '#C73E1D' } },
-      ]
-    }]
-  });
-
-  // 图4: 折线图（月度趋势）
-  const c4 = echarts.init(document.getElementById('chart-trend'));
-  c4.setOption({
-    tooltip: { trigger: 'axis' },
-    legend: { data: ['订单量(件)', '营收(万元)'], bottom: 0, textStyle: { fontSize: 11 } },
-    grid: { left: 40, right: 40, bottom: 36, top: 16 },
-    xAxis: { type: 'category', data: ['12月','1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月'], axisLabel: { fontSize: 10, rotate: 20 } },
-    yAxis: [
-      { type: 'value', name: '订单量', nameTextStyle: { fontSize: 11 }, axisLabel: { fontSize: 10 } },
-      { type: 'value', name: '营收(万)', nameTextStyle: { fontSize: 11 }, axisLabel: { fontSize: 10 } }
-    ],
-    series: [
-      { name: '订单量(件)', type: 'line', data: [2300,1800,2100,2600,2800,3000,3200,3400,3300,3700,4200,4800,4400], smooth: true, lineStyle: { width: 2, color: '#2E86AB' }, areaStyle: { color: 'rgba(46,134,171,0.08)' }, symbol: 'circle', symbolSize: 4 },
-      { name: '营收(万元)', type: 'line', yAxisIndex: 1, data: [62,48,56,70,76,82,86,92,88,100,114,128,118], smooth: true, lineStyle: { width: 2, color: '#F18F01' }, symbol: 'diamond', symbolSize: 6 }
-    ]
-  });
-
-  // 图5: 横向条形图（国家订单量排名）
-  const c5 = echarts.init(document.getElementById('chart-country'));
-  c5.setOption({
-    tooltip: { trigger: 'axis', formatter: p => `${p[0].name}<br/>订单量: ${p[0].value.toLocaleString()} 件<br/>占比: ${(p[0].value / 53882 * 100).toFixed(1)}%` },
-    grid: { left: 60, right: 80, bottom: 20, top: 16 },
-    xAxis: { type: 'value', name: '订单量', nameTextStyle: { fontSize: 11 }, axisLabel: { fontSize: 10 } },
-    yAxis: { type: 'category', data: ['挪威','西班牙','荷兰','葡萄牙','瑞士','比利时','爱尔兰','法国','德国','UK'].reverse(), axisLabel: { fontSize: 11 } },
-    series: [{
-      type: 'bar', data: [58,96,112,135,201,327,398,1105,2528,49122].reverse(),
-      barWidth: 22,
-      itemStyle: {
-        color: new echarts.graphic.LinearGradient(0, 0, 1, 0, [
-          { offset: 0, color: 'rgba(46,134,171,0.3)' },
-          { offset: 1, color: '#2E86AB' }
-        ]),
-        borderRadius: [0, 4, 4, 0]
-      },
-      label: { show: true, position: 'right', fontSize: 10, formatter: p => `${p.value.toLocaleString()} 件` }
-    }]
-  });
-
-  // 图6: 柱状图（人均消费）
-  const perCap = segmentData.map(s => +(s.revenue / s.count).toFixed(0));
-  const c6 = echarts.init(document.getElementById('chart-percap'));
-  c6.setOption({
-    tooltip: { trigger: 'axis' },
-    grid: { left: 50, right: 20, bottom: 30, top: 16 },
-    xAxis: { type: 'category', data: names, axisLabel: { fontSize: 11 } },
-    yAxis: { type: 'value', name: '¥/人', nameTextStyle: { fontSize: 11 }, axisLabel: { fontSize: 10 } },
-    series: [{
-      type: 'bar', data: perCap, barWidth: 30,
-      itemStyle: { color: params => SEG_COLORS[names[params.dataIndex]], borderRadius: [6,6,0,0] },
-      label: { show: true, position: 'top', fontSize: 10, fontWeight: 'bold', formatter: '¥{c}' }
-    }]
-  });
-
-  // 图7: 散点图（RFM 二维分布 - 颜色加深、点加大）
-  const rBase2 = { '高价值': [1,18], '一般': [3,90], '保持': [15,65], '发展': [3,45], '挽留': [55,130] };
-  const mBase2 = { '高价值': [8000,45000], '一般': [500,18000], '保持': [3000,28000], '发展': [300,10000], '挽留': [50,5000] };
-  const c7 = echarts.init(document.getElementById('chart-scatter'));
-  c7.setOption({
-    tooltip: { trigger: 'item', formatter: p => `${p.seriesName}<br/>距上次消费: ${p.value[0]} 天<br/>消费总额: ¥${p.value[1].toLocaleString()}` },
-    legend: { bottom: 0, textStyle: { fontSize: 11 } },
-    grid: { left: 65, right: 30, bottom: 36, top: 16 },
-    xAxis: { type: 'value', name: '距上次消费天数', nameTextStyle: { fontSize: 11 }, axisLabel: { fontSize: 10 } },
-    yAxis: { type: 'value', name: '消费总额 ¥', nameTextStyle: { fontSize: 11 }, axisLabel: { fontSize: 10, formatter: v => v >= 10000 ? (v/10000)+'万' : v } },
-    series: segmentData.map(s => ({
-      name: s.name, type: 'scatter', symbolSize: 12,
-      data: Array.from({ length: 100 }, () => [rBase2[s.name][0] + Math.random() * (rBase2[s.name][1] - rBase2[s.name][0]), mBase2[s.name][0] + Math.random() * (mBase2[s.name][1] - mBase2[s.name][0])]),
-      itemStyle: { color: SEG_COLORS[s.name], opacity: 0.75 }
-    }))
-  });
-
-  // 自适应
-  [c1, c2, c3, c4, c5, c6, c7].forEach(c => c.resize());
-  window.addEventListener('resize', () => { [c1,c2,c3,c4,c5,c6,c7].forEach(c => c.resize()); });
+  $('matrix').innerHTML=markup;
+  $('scope-summary').textContent='当前共 '+number(cells.reduce((a,b)=>a+b,0))+' 人';
 }
-
-loadData();
+$('tableRows').innerHTML=groups.map(g=>'<tr><th scope="row">'+g.name+'</th>'+[number(g.n),pct(metrics.customers(g)),number(g.cents/100,2),pct(metrics.amount(g)),number(metrics.average(g),2),number(g.days/g.n,1),number(g.lines/g.n,1)].map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('');
+groups.forEach((g,i)=>$('scope').add(new Option(g.name,i)));
+$('scope').addEventListener('change',heatmap);
+document.querySelectorAll('.switch button').forEach(button=>button.addEventListener('click',()=>{
+  field=button.dataset.field;
+  document.querySelectorAll('.switch button').forEach(el=>el.setAttribute('aria-pressed',String(el===button)));
+  ranking();
+}));
+$('ranking').addEventListener('click',event=>{
+  const button=event.target.closest('button[data-index]');
+  if(!button)return;
+  const i=Number(button.dataset.index);
+  selectGroup(i);
+  $('scope').value=String(i);
+  heatmap();
+});
+ranking();
+selectGroup(0);
+heatmap();
 </script>
 </body>
 </html>

@@ -1,49 +1,69 @@
 # -*- coding: utf-8 -*-
-"""
-客群汇总与报告导出
-===================
-提供客群统计、营收贡献分析、报告导出功能。
-"""
+"""客户级 RFM 汇总，兼容可视化流水线和独立评分接口。"""
+
+from pathlib import Path
 
 import pandas as pd
-import os
+
+
+def _percent(series, total):
+    """没有可分摊的总量时，避免无穷值。"""
+    if total == 0:
+        return series * 0.0
+    return series.div(total).mul(100).round(1)
 
 
 def segment_summary(rfm):
-    """按客群汇总客户数、平均 R/F/M 值。"""
-    return rfm.groupby("Segment").agg(
-        客户数=("Recency", "count"),
-        平均距上次消费=("Recency", "mean"),
-        平均消费频次=("Frequency", "mean"),
-        平均消费总额=("Monetary", "mean"),
-    ).round(1)
+    """汇总每组客户数和 RFM。大写列输入保持原有中文、带索引的格式。"""
+    if "Segment" in rfm.columns:
+        return rfm.groupby("Segment").agg(
+            客户数=("Recency", "count"),
+            平均距上次消费=("Recency", "mean"),
+            平均消费频次=("Frequency", "mean"),
+            平均消费总额=("Monetary", "mean"),
+        ).round(1)
+
+    # calculate_rfm 每位用户一行，ARPU 为分组金额合计除以该组人数。
+    result = rfm.groupby("segment", as_index=False).agg(
+        user_count=("monetary", "size"),
+        avg_recency=("recency", "mean"),
+        avg_frequency=("frequency", "mean"),
+        avg_monetary=("monetary", "mean"),
+        median_monetary=("monetary", "median"),
+        total=("monetary", "sum"),
+    )
+    result["share_pct"] = _percent(result["user_count"], len(rfm))
+    result["arpu"] = result.pop("total").div(result["user_count"])
+    return result
 
 
 def revenue_contribution(rfm, total_revenue):
-    """计算各客群营收贡献及占比。"""
-    seg_revenue = rfm.groupby("Segment")["Monetary"].sum().sort_values(ascending=False)
-    contribution = pd.DataFrame({
-        "营收贡献": seg_revenue.values,
-        "营收占比(%)": (seg_revenue.values / total_revenue * 100).round(1),
-    }, index=seg_revenue.index)
-    return contribution
+    """第二个参数可为总额或含 TotalPrice 的交易明细表。"""
+    legacy = "Segment" in rfm.columns
+    key, amount = ("Segment", "Monetary") if legacy else ("segment", "monetary")
+    if isinstance(total_revenue, pd.DataFrame):
+        total_revenue = total_revenue["TotalPrice"].sum()
+    totals = rfm.groupby(key)[amount].sum().sort_values(ascending=False)
+    result = totals.to_frame("营收贡献")
+    result["营收占比(%)"] = _percent(totals, total_revenue)
+    return result if legacy else result.rename_axis("客群").reset_index()
 
 
-def export_report(rfm, df, output_dir):
-    """导出客群报告 CSV。"""
-    total_revenue = df["TotalPrice"].sum()
-    seg_counts = rfm["Segment"].value_counts()
-    seg_revenue = rfm.groupby("Segment")["Monetary"].sum()
-    total_customers = len(rfm)
-
-    report = pd.DataFrame({
-        "客群": seg_revenue.index,
-        "客户数": [seg_counts.get(s, 0) for s in seg_revenue.index],
-        "占比(%)": [round(seg_counts.get(s, 0) / total_customers * 100, 1) for s in seg_revenue.index],
-        "营收贡献": seg_revenue.values,
-        "营收占比(%)": round(seg_revenue.values / total_revenue * 100, 1),
-    })
-
-    path = os.path.join(output_dir, "segment_report.csv")
+def export_report(rfm, df, output_dir=None):
+    """支持 export_report(汇总表, CSV路径) 和原有的 (RFM, 交易表, 目录)。"""
+    if output_dir is None:
+        path = Path(df)
+        report = rfm.reset_index() if rfm.index.name == "Segment" else rfm
+    else:
+        path = Path(output_dir) / "segment_report.csv"
+        key = "Segment" if "Segment" in rfm.columns else "segment"
+        counts = rfm.groupby(key).size()
+        revenue = revenue_contribution(rfm, df)
+        if key == "segment":
+            revenue = revenue.set_index("客群")
+        report = counts.to_frame("客户数")
+        report["占比(%)"] = _percent(counts, len(rfm))
+        report = report.join(revenue).rename_axis("客群").reset_index()
+    path.parent.mkdir(parents=True, exist_ok=True)
     report.to_csv(path, index=False, encoding="utf-8-sig")
     return report

@@ -1,124 +1,62 @@
-# 基于 RFM 模型的电商用户价值分层分析
+<p align="center">
+  <a href="https://ovo-pwp.github.io/ecommerce-analytics/"><img width="100%" src="docs/brand/cover.jpg" alt="电商客户价值分层 · RFM 客群分析"></a>
+</p>
 
-> 使用 UCL Online Retail 公开数据集，对 54,000+ 条跨国交易数据完成清洗、RFM 建模、客群分层与精准营销策略设计。
+<p align="center">
+  <strong>电商客户价值分层</strong>　·　Python · Pandas · NumPy · JavaScript
+</p>
+<p align="center">
+  <a href="https://ovo-pwp.github.io/ecommerce-analytics/"><strong>打开交互看板 ↗</strong></a>　·　
+  <a href="docs/mobile.png">手机预览</a>　·　
+  <a href="docs/analysis.md">分析说明</a>　·　
+  <a href="#本地运行">本地运行</a>
+</p>
 
-![Segment Distribution](figures/01_segment_distribution.png)
+用 RFM 模型观察客户最近一次购买距今多久、买得多频繁、贡献了多少样本金额。点击任一客群，查看其画像与评分分布。
 
-## 项目概述
+| 模拟客户 | 有效交易明细 | 客群数量 | 高价值组金额占比 |
+| :---: | :---: | :---: | :---: |
+| **4,454 人** | **47,938 行** | **5 类** | **37.2%** |
 
-本项目基于真实的英国在线零售交易数据，完成从数据清洗到业务洞察的全链路分析：
+[![电商客户价值分层桌面看板，点击进入互动页面](docs/dashboard.png)](https://ovo-pwp.github.io/ecommerce-analytics/)
 
-**数据加载 → 清洗与质量检测 → RFM 建模 → 客群分层 → 可视化 → 营销策略**
+## 高价值客户占多少，又贡献了多少？
 
-核心目标：
-1. 使用 **Pandas** 对 54,191 条原始交易数据进行清洗与预处理
-2. 构建 **RFM 模型**（四分位数打分），将 4,454 名客户分为五个客群
-3. 生成 **8 张高质量可视化图表**（分层分布、营收贡献、月度趋势、RFM 散点、雷达图、金额箱线图、国家排名、综合看板）
-4. 设计精准营销策略，识别"一般"客群中隐藏的高价值信号
+高价值组有 **813 人**，占全部客户的 **18.3%**，贡献了样本金额的 **37.2%**。该组人均样本金额约为挽留组的 16.63 倍。
 
-**关键成果：**
-- 高价值用户仅占 15.9%，却贡献了 **32.4%** 的营收
-- 高价值用户人均贡献 ¥24,714，是挽留客户的 **123 倍**
-- 识别出"一般"客群（26.7%）中存在 RFM 高分子群体，建议优化分层规则
+| 客群 | 客户数 | 人数占比 | 样本金额占比 |
+| --- | ---: | ---: | ---: |
+| 高价值 | 813 | 18.3% | 37.2% |
+| 发展 | 1,019 | 22.9% | 12.3% |
+| 保持 | 602 | 13.5% | 23.7% |
+| 挽留 | 838 | 18.8% | 2.3% |
+| 一般 | 1,182 | 26.5% | 24.5% |
 
-## 技术栈
+「一般」组中还有 226 人的消费金额分值达到 4 分，但最近购买分值不超过 2 分。可以在 R × F 矩阵中继续查看这些客户的购买频次。各组比例经四舍五入，合计可能与 100% 略有差异。
 
-| 类别 | 工具 |
-|------|------|
-| 数据处理 | Python, Pandas, NumPy |
-| RFM 模型 | 四分位数打分法（1-4 分），五分类分层 |
-| 可视化 | Matplotlib, Seaborn（8 张图表） |
-| 测试 | pytest（30 个测试用例） |
-| 数据源 | UCL Online Retail (2010-2011) |
+## 数据与方法
 
-## 目录结构
+仓库使用合成样本。F 按交易明细行计数。历史样本生成与清洗流程会重复计入数量，因此 M 保留为演示评分口径，不能解释为真实货币营收。看板沿用五分类结果，独立的总分接口另有四分类规则。
 
-```
-ecommerce-analytics/
-├── src/
-│   ├── __init__.py              # 模块入口，统一 API
-│   ├── config.py                # 字体/颜色/尺寸/路径配置
-│   ├── data_loader.py           # 数据加载、清洗、RFM 构建
-│   ├── rfm.py                   # RFM 核心算法（计算/打分/分层）
-│   ├── segments.py              # 客群汇总、营收贡献、报告导出
-│   └── charts.py                # 8 张可视化图表生成
-├── tests/
-│   ├── test_rfm.py              # RFM 计算/打分/分层单元测试（19 个用例）
-│   └── test_segments.py         # 客群汇总测试（11 个用例）
-├── data/
-│   └── online_retail.csv        # 原始交易数据（需自行下载）
-├── figures/                     # 生成的 8 张可视化图表 + CSV
-├── visualize.py                 # 一键运行入口
-├── export_dashboard_data.py     # 看板 JSON 数据导出
-├── index.html                   # 交互式展示页面
-└── README.md
-```
+[分组汇总](figures/segment_insights.csv)　·　[数据质量](figures/data_quality_report.md)　·　[评分与金额口径](docs/analysis.md)
 
-## 快速开始
+## 本地运行
 
-### 1. 安装依赖
+下载后打开 [index.html](index.html) 即可离线查看。选择「金额占比」「人数占比」或「人均金额」，再点选客群观察图表联动。
+
+要验证分析代码，请在项目根目录运行以下命令。
 
 ```bash
-pip install pandas numpy matplotlib seaborn pytest
+python -m pip install -r requirements.txt
+python -m pytest -q
 ```
 
-### 2. 一键运行
+重建样本与图表的顺序见[分析说明](docs/analysis.md)。原始交易表未随仓库分发。
 
-```bash
-python visualize.py
-```
+[样本生成](generate_sample_data.py) · [数据清洗](src/data_loader.py) · [分层函数](src/rfm.py) · [报表导出](src/segments.py)
 
-该脚本依次执行：
-1. **数据加载与清洗** — 解析日期、删除缺失客户 ID、过滤退货与异常价格
-2. **RFM 建模** — 四分位数打分（1-4 分），五分类客群分层
-3. **图表生成** — 输出 8 张高质量 PNG 图表至 `figures/`
-4. **结果导出** — 客群分层 CSV + 业务洞察 CSV
+---
 
-### 3. 导出看板数据
+**数据分析作品**　·　[共享单车](https://github.com/ovo-pwp/bike-share-analysis)　/　[销售预测](https://github.com/ovo-pwp/sales-forecasting)　/　**客户分层**　/　[校园看板](https://github.com/ovo-pwp/campus-dashboard)
 
-```bash
-python export_dashboard_data.py
-```
-
-### 4. 查看看板
-
-在浏览器中打开 `index.html`，页面会动态加载分析结果。
-
-## RFM 模型说明
-
-### 打分规则
-
-| 指标 | 含义 | 打分方向 |
-|------|------|---------|
-| R (Recency) | 距上次消费天数 | 越小越好 → 分数越高 |
-| F (Frequency) | 消费频次 | 越大越好 → 分数越高 |
-| M (Monetary) | 消费总额 | 越大越好 → 分数越高 |
-
-使用 Pandas `qcut` 四分位数分箱，每项得分 1-4 分。
-
-### 分层规则
-
-| 客群 | 判定条件 | 策略方向 |
-|------|---------|---------|
-| 高价值 | R≥3, F≥3, M≥3 | 会员等级、专属服务 |
-| 发展 | R≥3, F≥2 | 个性化推荐、交叉销售 |
-| 保持 | R≤2, F≥3, M≥3 | 回归礼包、定向召回 |
-| 一般 | 其他 | 细分后差异化策略 |
-| 挽留 | R≤2, F≤2, M≤2 | 低成本自动化触达 |
-
-## 核心发现
-
-1. **高价值用户是核心资产** — 15.9% 客户贡献 32.4% 营收，人均贡献是挽留客户的 123 倍
-2. **一般客群需进一步细分** — 占比 26.7% 但特征混杂，部分客户 R≤2 且 M≥4 实为被误归类的优质客户
-3. **挽留客群价值极低** — 20.8% 客户仅贡献 2.6% 营收，建议控制营销成本
-4. **月度营收呈自然波动** — 11 月为年度营收峰值，1 月为低谷
-
-## 数据说明
-
-本项目使用 **UCL Online Retail** 公开数据集，包含 2010 年 12 月至 2011 年 12 月间 54,191 条英国零售商的跨国交易记录。
-
-> 数据已通过 `.gitignore` 排除，运行 `python visualize.py` 会自动从 `data/` 目录读取。
-
-## License
-
-MIT
+<sub>MIT · OVO-PWP</sub>
